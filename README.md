@@ -1,5 +1,4 @@
 # ProductPulse
-# ProductPulse
 
 AI-powered customer feedback intelligence for product managers.
 
