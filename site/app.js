@@ -72,6 +72,74 @@
     });
   }
 
+  // Review ring: one tick per review around a circle; length and color encode stars.
+  function ring(ratings, size, label, sub) {
+    if (!ratings || !ratings.length) return "";
+    var c = 60, r0 = 31, n = ratings.length, g = "";
+    ratings.forEach(function (v, i) {
+      var a = (i / n) * Math.PI * 2 - Math.PI / 2, len = 4 + v * 4.6;
+      var x1 = c + r0 * Math.cos(a), y1 = c + r0 * Math.sin(a), x2 = c + (r0 + len) * Math.cos(a), y2 = c + (r0 + len) * Math.sin(a);
+      g += '<line class="t' + v + '" x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) + '" style="--i:' + i + '"/>';
+    });
+    var hi = ratings.filter(function (v) { return v >= 4; }).length;
+    return '<div class="ring" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + esc("Review ring: last " + n + " reviews, " + Math.round(100 * hi / n) + "% four or five stars") + '">' +
+      '<svg viewBox="0 0 120 120" aria-hidden="true"><g class="ring-ticks">' + g + '</g><circle class="ring-core" cx="60" cy="60" r="27"/></svg>' +
+      (label != null ? '<div class="ring-label"><b class="num">' + label + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : "") + "</div>" : "") + "</div>";
+  }
+
+  // Marquee of real customer quotes; duplicated once so the loop is seamless.
+  function ticker(items, title) {
+    items = (items || []).filter(function (q) { return q && q.text; });
+    if (items.length < 2) return "";
+    var one = items.map(function (q) {
+      return '<span class="tk-item"><span class="tk-stars r' + Math.round(q.rating || 3) + '-t">' + "★".repeat(Math.round(q.rating || 0)) + "</span>“" + esc(q.text) + "”" + (q.who ? '<span class="tk-who">' + esc(q.who) + "</span>" : "") + "</span>";
+    }).join("");
+    var dur = Math.max(40, items.length * 9);
+    return '<section class="ticker" aria-label="' + esc(title) + '"><div class="tk-label">' + esc(title) + '</div><div class="tk-viewport"><div class="tk-track" style="--dur:' + dur + 's">' + one + '<span aria-hidden="true" class="tk-dup">' + one + "</span></div></div></section>";
+  }
+
+  // From signal to decision: reviews -> top theme -> top pain -> top bet.
+  function flowChain(s, ins) {
+    var t = (s.themes || []).filter(function (x) { return x.key !== "other"; }).sort(function (a, b) { return b.recent_share_pct - a.recent_share_pct; })[0];
+    var pain = (ins.pain_points || [])[0], bet = (ins.recommendations || [])[0];
+    var nodes = [
+      ["Signal", num(s.total_reviews) + " reviews", "collected and tagged"],
+      t ? ["Pattern", t.label, fix(t.recent_share_pct, 0) + "% of recent reviews"] : null,
+      pain ? ["Problem", pain.title, (pain.severity || "") + " severity"] : null,
+      bet ? ["Decision", bet.title, "RICE " + (bet.rice == null ? "–" : fix(bet.rice, 1)) + ", " + (bet.horizon || "").toLowerCase()] : null
+    ].filter(Boolean);
+    return '<div class="chain">' + nodes.map(function (n, i) {
+      return (i ? '<div class="chain-link" aria-hidden="true"><i></i></div>' : "") +
+        '<div class="chain-node"><span class="chain-k">' + n[0] + "</span><b>" + esc(n[1]) + "</b><span class=\"chain-s\">" + esc(n[2]) + "</span></div>";
+    }).join("") + "</div>";
+  }
+
+  // Impact vs effort matrix for the recommendations; bubble area tracks reach.
+  function matrix(recs) {
+    recs = (recs || []).filter(function (r) { return r.effort != null && r.impact != null; });
+    if (!recs.length) return "";
+    var W = 520, H = 340, L = 44, R = 16, T = 16, B = 40;
+    var maxE = Math.max(6, Math.max.apply(null, recs.map(function (r) { return +r.effort; })) * 1.15);
+    var x = function (e) { return L + (W - L - R) * Math.min(+e, maxE) / maxE; };
+    var y = function (im) { return T + (H - T - B) * (1 - Math.min(+im, 3.6) / 3.6); };
+    var midX = x(maxE / 2), midY = y(1.8);
+    var g = '<rect class="mx-q win" x="' + L + '" y="' + T + '" width="' + (midX - L) + '" height="' + (midY - T) + '"/>';
+    g += '<line class="mx-axis" x1="' + midX + '" x2="' + midX + '" y1="' + T + '" y2="' + (H - B) + '"/><line class="mx-axis" x1="' + L + '" x2="' + (W - R) + '" y1="' + midY + '" y2="' + midY + '"/>';
+    g += '<rect class="mx-frame" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '"/>';
+    [["Quick wins", L + 10, T + 20], ["Big bets", W - R - 10, T + 20, "end"], ["Fill-ins", L + 10, H - B - 10], ["Money pits", W - R - 10, H - B - 10, "end"]].forEach(function (q) {
+      g += '<text class="mx-ql" x="' + q[1] + '" y="' + q[2] + '"' + (q[3] ? ' text-anchor="end"' : "") + ">" + q[0] + "</text>";
+    });
+    g += '<text class="mx-al" x="' + ((L + W - R) / 2) + '" y="' + (H - 10) + '" text-anchor="middle">Effort, person-months</text>';
+    g += '<text class="mx-al" transform="translate(14 ' + ((T + H - B) / 2) + ') rotate(-90)" text-anchor="middle">Impact</text>';
+    recs.forEach(function (r, i) {
+      var rad = 9 + Math.sqrt(Math.max(+r.reach_pct || 1, 1)) * 2.2;
+      g += '<g class="mx-pt" style="--d:' + (0.3 + i * 0.12) + 's"><circle cx="' + x(r.effort) + '" cy="' + y(r.impact) + '" r="' + rad + '"><title>' + esc(r.title + ": impact " + r.impact + ", effort " + r.effort + " person-months, reach " + r.reach_pct + "%") + "</title></circle>" +
+        '<text x="' + x(r.effort) + '" y="' + (y(r.impact) + 4.5) + '" text-anchor="middle">' + (i + 1) + "</text></g>";
+    });
+    var key = '<ol class="mx-key">' + recs.map(function (r, i) { return '<li><span class="mx-n">' + (i + 1) + '</span><span><b>' + esc(r.title) + '</b><small>Impact ' + esc(r.impact) + ", effort " + esc(r.effort) + " mo, reach " + esc(r.reach_pct) + "%</small></span></li>"; }).join("") + "</ol>";
+    return '<div class="panel lit matrix"><div class="mx-head"><h3>Impact versus effort</h3><p class="hint">Bubble size shows reach. The shaded corner is where quick wins live.</p></div><div class="mx-body"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Recommendations plotted by impact and effort">' + g + "</svg>" + key + "</div></div>";
+  }
+
   // ---------- Home ----------
   function movingAvg(a, w) {
     return a.map(function (_, i) {
@@ -108,9 +176,8 @@
       var briefs = P.filter(function (p) { return p.headline; }).length;
       var tiles = P.map(function (p) {
         return '<a class="tile" href="#' + esc(p.slug) + '"><div class="tile-top"><div><div class="tile-kind">' + esc(p.kind) + "</div><h3>" + esc(p.name) + "</h3></div>" +
-          '<div class="tile-rating"><b class="num">' + fix(p.app_store_rating) + "</b><span>App Store</span></div></div>" +
+          ring(p.barcode, 92, fix(p.app_store_rating), "App Store") + "</div>" +
           (p.headline ? '<p class="tile-head">' + esc(p.headline) + "</p>" : '<p class="tile-head pending">First brief arrives after the next refresh.</p>') +
-          barcode(p.barcode) +
           '<div class="tile-foot">' + (p.health ? '<span class="chip ' + esc(p.health) + '">' + esc(p.health) + "</span>" : "<span></span>") + '<span class="glass tile-cta">Open brief</span></div></a>';
       }).join("");
       tiles += '<a class="tile method" href="#method"><div class="tile-kind">Behind the scenes</div><h3>How the pipeline works</h3>' +
@@ -125,7 +192,8 @@
         '<div class="panel lit hero-stats rise" style="--d:.6s;padding:0"><div><b class="num">' + counter(total) + '</b><span>Reviews analyzed</span></div><div><b class="num">' + counter(P.length) + "</b><span>Products tracked</span></div>" +
         '<div><b class="num">' + counter(briefs) + '</b><span>AI briefs live</span></div><div><b class="num">3 days</b><span>Refresh cycle</span></div></div>' +
         "</div></section>" +
-        '<div class="wrap"><div class="section-head" id="briefs"><div><h2>The briefs</h2><p>Each stripe is one recent review, colored by its star rating.</p></div>' + legend + "</div>" +
+        ticker([].concat.apply([], P.map(function (p) { return (p.quotes || []).map(function (q) { return { text: q.text, rating: q.rating, who: p.name }; }); })), "Heard from customers") +
+        '<div class="wrap"><div class="section-head" id="briefs"><div><h2>The briefs</h2><p>Each ring is a product’s last 120 reviews: one tick per review, longer and greener for more stars. Hover to spin it.</p></div>' + legend + "</div>" +
         '<div class="grid">' + tiles + "</div></div>";
       var sb = main.querySelector("[data-scroll]");
       if (sb) sb.addEventListener("click", function () { document.getElementById("briefs").scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); });
@@ -171,13 +239,14 @@
 
     var sw = all.map(function (x) { return '<a class="glass" href="#' + esc(x.slug) + '"' + (x.slug === p.slug ? ' aria-current="page"' : "") + ">" + esc(x.name) + "</a>"; }).join("");
     var h = '<section class="phero"><div class="wrap"><div class="crumbs"><a href="#">All briefs</a>' + (sw ? '<nav class="switcher" aria-label="Switch product">' + sw + "</nav>" : "") + "</div>" +
-      '<div class="ptitle rise" style="--d:.05s"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + ".</div></div></div>";
+      '<div class="ptitle rise" style="--d:.05s"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + '.</div></div><div class="pring">' + ring((s.barcode || []).slice(-180), 230, fix(app.avg_rating), "App Store rating") + "</div></div>";
     if (ins) {
       h += '<p class="phead rise" style="--d:.15s">' + esc(ins.headline) + "</p>";
       if (ins.health) h += '<div class="phealth rise" style="--d:.25s"><span class="chip ' + esc(ins.health.status) + '">' + esc(ins.health.status) + "</span><span>" + esc(ins.health.rationale) + "</span></div>";
     }
     h += "</div></section>";
 
+    if (ins && ins.evidence_map) h += ticker(Object.keys(ins.evidence_map).map(function (k) { var q = ins.evidence_map[k]; return { text: q.text.length > 170 ? q.text.slice(0, 168) + "…" : q.text, rating: q.rating }; }), "In their words");
     var visible = SECTIONS.filter(function (x) { return ins || ["overview", "coverage"].indexOf(x[0]) >= 0; });
     h += '<nav class="subnav" aria-label="Sections"><ul>' + visible.map(function (x) { return '<li><a class="glass" href="#' + esc(p.slug) + "/" + x[0] + '" data-sec="' + x[0] + '">' + x[1] + "</a></li>"; }).join("") + "</ul></nav>";
     h += '<div class="wrap">';
@@ -195,7 +264,7 @@
     h += sec("overview", "Overview", null, ov);
 
     if (ins) {
-      h += sec("brief", "Executive brief", "Situation, complication, resolution: the answer first, then the reasoning.", briefHtml(ins));
+      h += sec("brief", "Executive brief", "From signal to decision, then the full reasoning: situation, complication, resolution.", flowChain(s, ins) + briefHtml(ins));
       h += sec("backlog", "Product backlog", "Recommendations ranked by RICE, plus the feature requests behind them framed as jobs to be done.", backlogHtml(ins));
       h += sec("strategy", "Strategy", "Where the product stands against its competitive set and the market.", strategyHtml(ins, data));
       h += sec("customers", "Voice of the customer", "The problems and delights behind the numbers, each backed by real reviews.", vocHtml(ins));
@@ -282,6 +351,7 @@
   function backlogHtml(ins) {
     var ev = ins.evidence_map;
     var h = '<p class="rice-note">RICE = reach × impact × confidence ÷ effort. Reach is the share of reviews touching the problem, taken from the data. Impact, confidence and effort are the model’s estimates, meant to start a team discussion.</p>';
+    h += matrix(ins.recommendations);
     h += (ins.recommendations || []).map(function (r, i) {
       return '<details class="rec"' + (i === 0 ? " open" : "") + "><summary>" +
         '<span class="rank">' + (i + 1) + '</span><span class="rice num">' + (r.rice == null ? "–" : fix(r.rice, 1)) + "<small>RICE score</small></span>" +
@@ -406,7 +476,7 @@
   function reveal(root) {
     if (revealObs) revealObs.disconnect();
     if (reduce || !("IntersectionObserver" in window)) return;
-    var nodes = root.querySelectorAll(".psec-head, .kpis, .overview-grid > .panel, .strip, .scr, .actions, .rec, .jtbd > .panel, .positioning, .table-wrap, .swot, .signals > .panel, .item, .coverage, .tile, .section-head, .flow, .mcols > .panel");
+    var nodes = root.querySelectorAll(".psec-head, .kpis, .overview-grid > .panel, .strip, .scr, .chain, .matrix, .ticker, .actions, .rec, .jtbd > .panel, .positioning, .table-wrap, .swot, .signals > .panel, .item, .coverage, .tile, .section-head, .flow, .mcols > .panel");
     nodes.forEach(function (n) {
       var sib = Array.prototype.indexOf.call(n.parentNode.children, n);
       n.classList.add("reveal");

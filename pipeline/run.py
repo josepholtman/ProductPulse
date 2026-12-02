@@ -283,7 +283,10 @@ def export(db):
                       "avg_rating": s.get("avg_rating"), "app_store_rating": (snaps[-1] if snaps else {}).get("avg_rating"),
                       "headline": (ins or {}).get("payload", {}).get("headline"),
                       "health": ((ins or {}).get("payload", {}).get("health") or {}).get("status"),
-                      "barcode": s.get("barcode", [])[-120:], "updated": (ins or {}).get("created_at")})
+                      "barcode": s.get("barcode", [])[-120:], "updated": (ins or {}).get("created_at"),
+                      "quotes": [{"text": q["text"], "rating": q["rating"]} for q in
+                                 list(((ins or {}).get("payload", {}).get("evidence_map") or {}).values())
+                                 if len(q.get("text") or "") <= 170][:3]})
     (OUT / "index.json").write_text(json.dumps({"generated_at": now_iso(), "products": index}, ensure_ascii=False))
     log("website data exported")
 
