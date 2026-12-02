@@ -140,7 +140,7 @@ def latest(db, table, slug, order="captured_at.desc", limit=1, extra=None):
     return db._req("GET", table, params=params) or []
 
 
-def build_prompt(p, s, evidence, snap, comps, mentions, prev):
+def build_prompt(p, s, evidence, snap, comps, mentions, prev, fmap):
     L = ["STATISTICS (computed by code; treat as authoritative)"]
     L.append(f"Reviews analyzed: {s['total_reviews']} US App Store reviews dated {s.get('first_date')} to {s.get('last_date')}; {s.get('classified')} tagged.")
     L.append(f"Average review rating {s.get('avg_rating')}. Star distribution {s.get('rating_dist')}. Sentiment % {s.get('sentiment')}.")
@@ -167,6 +167,11 @@ def build_prompt(p, s, evidence, snap, comps, mentions, prev):
         L.append(f"{ref} [{r['rating']}★ {r.get('review_date')} v{r.get('app_version')} themes={','.join(r.get('themes') or [])}"
                  + (f" asks='{r['feature_request']}'" if r.get("feature_request") else "") + f"] "
                  + st.excerpt(f"{r.get('title') or ''}. {r['body']}", 420))
+    L.append("\nFEATURE REQUESTS (one line per review that asked for something, newest first):")
+    for ref, f in fmap.items():
+        L.append(f"{ref} [{f['rating']}★ themes={','.join(f.get('themes') or [])}] {f['feature_request']}")
+    if not fmap:
+        L.append("none")
     L.append("\nCOVERAGE (headlines only):")
     for ref, m in mentions.items():
         extra = f", {m['points']} points" if m.get("points") else ""
@@ -176,24 +181,61 @@ def build_prompt(p, s, evidence, snap, comps, mentions, prev):
     return "\n".join(L)
 
 
-def postprocess(payload, evidence, mentions):
-    ev_keys, n_keys = set(evidence), set(mentions)
+SCHEMA_VERSION = 2
+
+
+def theme_badge(t):
+    if not t:
+        return None
+    delta = round(t["recent_share_pct"] - t["prior_share_pct"], 1)
+    if t["prior_share_pct"] == 0 and t["recent_share_pct"] > 0:
+        trend = "New"
+    elif delta >= 2:
+        trend = "Rising"
+    elif delta <= -2:
+        trend = "Falling"
+    else:
+        trend = "Steady"
+    return {"label": t["label"], "share_pct": t["recent_share_pct"], "delta_pts": delta, "trend": trend,
+            "avg_rating": t["avg_rating"], "neg_pct": t["neg_pct"], "count": t["count"]}
+
+
+def postprocess(payload, evidence, mentions, s, fmap):
+    """Validate citations and attach code-computed numbers to every item."""
+    ev_keys, n_keys, f_keys = set(evidence), set(mentions), set(fmap)
+    themes = {t["key"]: t for t in s.get("themes", [])}
 
     def clean(refs, keys):
-        return [x for x in (refs or []) if isinstance(x, str) and x in keys]
+        out = []
+        for x in refs or []:
+            if isinstance(x, str) and x in keys and x not in out:
+                out.append(x)
+        return out
     used = set()
-    for sect in ("pain_points", "delights", "feature_requests", "recommendations"):
-        for it in payload.get(sect, []) or []:
+    for sect in ("pain_points", "delights", "request_clusters", "recommendations"):
+        items = [it for it in (payload.get(sect) or []) if isinstance(it, dict)]
+        for it in items:
             it["evidence"] = clean(it.get("evidence"), ev_keys)
             used.update(it["evidence"])
-    for rec in payload.get("recommendations", []) or []:
+            it["stats"] = theme_badge(themes.get(it.get("theme")))
+        payload[sect] = items
+    for c in payload.get("request_clusters", []):
+        c["request_refs"] = clean(c.get("request_refs"), f_keys)
+        c["demand"] = len(c["request_refs"])
+        c["examples"] = [fmap[x]["feature_request"] for x in c["request_refs"][:3]]
+    payload["request_clusters"] = sorted(payload.get("request_clusters", []), key=lambda c: -c["demand"])
+    for rec in payload.get("recommendations", []):
+        st_ = rec.get("stats")
+        if st_:
+            rec["reach_pct"], rec["reach_source"] = st_["share_pct"], "measured"
+        else:
+            rec["reach_source"] = "estimated"
         try:
             rec["rice"] = round(float(rec["reach_pct"]) * float(rec["impact"]) * float(rec["confidence"])
                                 / max(float(rec["effort"]), 0.25), 1)
         except (KeyError, TypeError, ValueError):
             rec["rice"] = None
-    payload["recommendations"] = sorted(payload.get("recommendations", []) or [],
-                                        key=lambda r: -(r.get("rice") or 0))
+    payload["recommendations"] = sorted(payload.get("recommendations", []), key=lambda r: -(r.get("rice") or 0))
     nused = set()
     for sig in (payload.get("strategy") or {}).get("market_signals", []) or []:
         sig["refs"] = clean(sig.get("refs"), n_keys)
@@ -205,6 +247,9 @@ def postprocess(payload, evidence, mentions):
     payload["news_map"] = {k: {"title": mentions[k]["title"], "url": mentions[k].get("url"),
                                "publisher": mentions[k].get("publisher"),
                                "date": str(mentions[k].get("published_at"))[:10]} for k in sorted(nused)}
+    payload["schema_version"] = SCHEMA_VERSION
+    payload["sample"] = {"reviews": s.get("total_reviews"), "tagged": s.get("classified"),
+                         "period": s.get("period_label"), "from": s.get("first_date"), "to": s.get("last_date")}
     return payload
 
 
@@ -219,7 +264,8 @@ def maybe_synthesize(db, claude, p, budget, mtd):
     if prev:
         age = datetime.now(timezone.utc) - datetime.fromisoformat(prev["created_at"].replace("Z", "+00:00"))
         new = sum(1 for r in reviews if r.get("fetched_at") and r["fetched_at"] > prev["created_at"])
-        hollow = not prev["payload"].get("evidence_map")  # an earlier brief written without tagged reviews
+        hollow = (not prev["payload"].get("evidence_map")  # written without tagged reviews
+                  or prev["payload"].get("schema_version", 1) < SCHEMA_VERSION)  # older brief format
         if not hollow and (age < timedelta(days=SET["resynthesize_after_days"]) or new < SET["resynthesize_min_new_reviews"]):
             log(f"{slug}: brief is {age.days}d old with {new} new reviews; keeping it (saves budget)")
             return
@@ -233,9 +279,11 @@ def maybe_synthesize(db, claude, p, budget, mtd):
     ments = db._req("GET", "pp_mentions", params={"product_slug": f"eq.{slug}", "order": "published_at.desc.nullslast", "limit": 18}) or []
     mentions = {f"N{i + 1}": m for i, m in enumerate(ments)}
     evidence = st.pick_evidence(p, reviews, s, limit=36)
-    prompt = build_prompt(p, s, evidence, snap, comps, mentions, prev)
+    frs = sorted([x for x in reviews if x.get("feature_request")], key=lambda x: (x.get("review_date") or ""), reverse=True)[:60]
+    fmap = {f"F{i + 1}": x for i, x in enumerate(frs)}
+    prompt = build_prompt(p, s, evidence, snap, comps, mentions, prev, fmap)
     payload, usage, cost = ai.synthesize(claude, model, p, prompt)
-    payload = postprocess(payload, evidence, mentions)
+    payload = postprocess(payload, evidence, mentions, s, fmap)
     db.insert("pp_insights", {"product_slug": slug, "model": model, "reviews_total": s["total_reviews"],
                               "payload": payload, "input_tokens": usage.get("input_tokens"),
                               "output_tokens": usage.get("output_tokens"), "cost_usd": round(cost, 4)})
@@ -276,6 +324,10 @@ def export(db):
             "coverage": [{"title": m["title"], "url": m["url"], "publisher": m["publisher"], "source": m["source"],
                           "date": str(m.get("published_at"))[:10], "points": m.get("points")} for m in ments],
             "insight": {"created_at": ins["created_at"], "model": ins["model"], **ins["payload"]} if ins else None,
+            "reviews": [{"title": (x.get("title") or "")[:140], "text": st.excerpt(x["body"], 700), "rating": x["rating"],
+                         "date": x.get("review_date"), "version": x.get("app_version"), "themes": x.get("themes") or [],
+                         "sentiment": x.get("sentiment"), "request": x.get("feature_request")}
+                        for x in sorted(reviews, key=lambda x: (x.get("review_date") or "", x["id"]), reverse=True)[:200]],
         }
         (OUT / f"{slug}.json").write_text(json.dumps(data, ensure_ascii=False, default=str))
         index.append({"slug": slug, "name": p["name"], "company": p["company"], "kind": p["kind"],

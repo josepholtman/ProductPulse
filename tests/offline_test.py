@@ -65,15 +65,16 @@ class FakeClaude(ai.Claude):
             keys = [l.split(":")[0].strip() for l in user.split("Allowed theme keys:\n")[1].split("\n\n")[0].splitlines()]
             out = "\n".join(f"{i}|{random.choice(['pos','neg','neu'])}|{','.join(random.sample(keys, 2))}|{random.choice(['-', 'add dark mode'])}|-" for i in range(n))
             return out, {"input_tokens": 5000, "output_tokens": 1500}, 0.001, "end_turn"
-        payload = {"headline": "Test headline", "health": {"status": "Mixed", "rationale": "x"}, "changes_since_last": [],
+        payload = {"headline": "Test headline", "health": {"status": "Mixed", "rationale": "x"},
+          "takeaways": ["Takeaway one with 23%", "Takeaway two with 4.1", "Takeaway three with 12 requests"], "changes_since_last": [],
           "executive_brief": {"situation": "s", "complication": "c", "resolution": "r", "top_actions": ["a","b","c"]},
-          "pain_points": [{"theme": "reliability", "title": "Crashes", "insight": "i", "severity": "High", "trend": "Rising", "evidence": ["R1","R2","R999"]}],
-          "delights": [{"theme": "other", "title": "Easy", "insight": "i", "evidence": ["R3"]}],
-          "feature_requests": [{"title": "Dark mode", "jtbd": "When...", "demand": "d", "evidence": ["R4"]}],
-          "recommendations": [{"title": "Fix crashes", "problem": "p", "proposal": "q", "horizon": "Now", "reach_pct": 20, "impact": 2, "confidence": 0.8, "effort": 2, "success_metric": "m", "risks": "r", "evidence": ["R1"]},
-                              {"title": "Dark mode", "problem": "p", "proposal": "q", "horizon": "Next", "reach_pct": 30, "impact": 1, "confidence": 0.8, "effort": 1, "success_metric": "m", "risks": "r", "evidence": ["R4"]}],
+          "pain_points": [{"theme": "reliability", "title": "Crashes", "insight": "i", "root_cause": "Hypothesis: memory", "severity": "High", "evidence": ["R1","R2","R999"]}],
+          "delights": [{"theme": "page_design", "title": "Easy", "insight": "i", "evidence": ["R3"]}],
+          "request_clusters": [{"theme": "notifications", "title": "Dark mode", "jtbd": "When...", "request_refs": ["F1","F2","F2","F999"], "evidence": ["R4"]}],
+          "recommendations": [{"theme": "reliability", "title": "Fix crashes", "problem": "p", "proposal": "q", "hypothesis": "If", "validation": "v", "horizon": "Now", "impact": 2, "confidence": 0.8, "effort": 2, "success_metric": "m", "risks": "r", "evidence": ["R1"]},
+                              {"theme": "bogus", "title": "Dark mode", "problem": "p", "proposal": "q", "hypothesis": "If", "validation": "v", "horizon": "Next", "reach_pct": 30, "impact": 1, "confidence": 0.8, "effort": 1, "success_metric": "m", "risks": "r", "evidence": ["R4"]}],
           "strategy": {"positioning": "p", "competitors": [{"name": "Evite", "observation": "o", "implication": "i"}], "swot": {"strengths": ["s"], "weaknesses": ["w"], "opportunities": ["o"], "threats": ["t"]}, "market_signals": [{"signal": "s", "implication": "i", "refs": ["N1", "N77"]}]},
-          "watch_metrics": ["m"]}
+          "open_questions": ["q1"], "watch_metrics": ["m"]}
         self.last_prompt = user
         return "```json\n" + json.dumps(payload) + "\n```", {"input_tokens": 9000, "output_tokens": 3000}, 0.05, "end_turn"
 
@@ -85,7 +86,12 @@ run.OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp())
 run.main()
 run.main()  # second run: should skip re-synthesis
 d = json.loads((run.OUT / "partiful.json").read_text())
-assert d["insight"]["recommendations"][0]["title"] == "Dark mode", "RICE sort"
+ins = d["insight"]
+assert ins["request_clusters"][0]["demand"] == 2, ins["request_clusters"][0]
+assert ins["recommendations"][0]["reach_source"] in ("measured", "estimated")
+assert ins["pain_points"][0]["stats"]["trend"] in ("New", "Rising", "Falling", "Steady")
+assert ins["schema_version"] == 2
+print("top rec:", ins["recommendations"][0]["title"], ins["recommendations"][0]["rice"], ins["recommendations"][0]["reach_source"])
 assert "R999" not in d["insight"]["pain_points"][0]["evidence"]
 assert set(d["insight"]["news_map"]) == {"N1"}
 assert d["stats"]["themes"], "themes"

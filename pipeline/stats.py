@@ -79,6 +79,7 @@ def compute(product, reviews, today=None):
             "prior_share_pct": round(100 * rc_prior[key] / n_pri, 1),
             "avg_rating": _avg([r["rating"] for r in rows]),
             "neg_pct": round(100 * sum(r.get("sentiment") == "neg" for r in rows) / len(rows)),
+            "pos_pct": round(100 * sum(r.get("sentiment") == "pos" for r in rows) / len(rows)),
         })
     themes.sort(key=lambda t: -t["count"])
     out["themes"] = themes
