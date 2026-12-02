@@ -59,15 +59,58 @@
       })(t0);
     });
   }
+  // Run counters only when they scroll into view.
+  var countObs = null;
+  function countOnView(root) {
+    if (countObs) countObs.disconnect();
+    if (reduce || !("IntersectionObserver" in window)) { countUp(root); return; }
+    countObs = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        countObs.unobserve(e.target);
+        countUp({ querySelectorAll: function () { return [e.target]; } });
+      });
+    }, { threshold: 0.6 });
+    root.querySelectorAll("[data-count]").forEach(function (el) {
+      var dec = +el.getAttribute("data-dec") || 0, suf = el.getAttribute("data-suf") || "";
+      el.firstChild.nodeValue = (dec ? (0).toFixed(dec) : "0") + suf;
+      countObs.observe(el);
+    });
+  }
+
+  // Sidebar: product directory and on-page sections.
+  var currentSlug = null, dirData = null;
+  function buildDirectory(products) {
+    dirData = products;
+    var dir = document.getElementById("side-dir");
+    if (!dir) return;
+    dir.innerHTML = products.map(function (p) {
+      return '<a href="#' + esc(p.slug) + '" data-slug="' + esc(p.slug) + '">' + ring((p.barcode || []).slice(-60), 30) + '<span class="sd-name">' + esc(p.name) + '<small>' + esc(p.kind) + '</small></span><span class="sd-rate num">' + fix(p.app_store_rating) + "</span></a>";
+    }).join("");
+    markDir(currentSlug);
+  }
+  function markDir(slug) {
+    document.querySelectorAll("#side-dir a").forEach(function (a) {
+      if (a.getAttribute("data-slug") === slug) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  function setSections(slug, list) {
+    var wrap = document.getElementById("side-sec-wrap"), nav = document.getElementById("side-sec");
+    if (!wrap) return;
+    if (!list) { wrap.hidden = true; nav.innerHTML = ""; return; }
+    nav.innerHTML = '<span class="sec-ind" aria-hidden="true"></span>' + list.map(function (x) { return '<a href="#' + esc(slug) + "/" + x[0] + '" data-sec="' + x[0] + '">' + x[1] + "</a>"; }).join("");
+    wrap.hidden = false;
+  }
+
   function counter(value, dec, suf) {
     if (value == null || isNaN(value)) return "–";
     return '<span data-count="' + value + '" data-dec="' + (dec || 0) + '" data-suf="' + (suf || "") + '">' + (dec ? Number(value).toFixed(dec) : num(Math.round(value))) + (suf || "") + "</span>";
   }
 
   function setNav(h) {
-    document.querySelectorAll(".topnav a:not(.li-btn)").forEach(function (a) {
+    document.querySelectorAll(".side-nav a").forEach(function (a) {
       var target = a.getAttribute("href");
-      var on = (target === "#method" && h === "#method") || (target === "#" && h !== "#method");
+      var on = (target === "#method" && h === "#method") || (target === "#" && (h === "" || h === "#"));
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
   }
@@ -75,15 +118,15 @@
   // Review ring: one tick per review around a circle; length and color encode stars.
   function ring(ratings, size, label, sub) {
     if (!ratings || !ratings.length) return "";
-    var c = 60, r0 = 31, n = ratings.length, g = "";
+    var small = size <= 40, c = 60, r0 = small ? 20 : 31, n = ratings.length, g = "";
     ratings.forEach(function (v, i) {
-      var a = (i / n) * Math.PI * 2 - Math.PI / 2, len = 4 + v * 4.6;
+      var a = (i / n) * Math.PI * 2 - Math.PI / 2, len = small ? 8 + v * 6 : 4 + v * 4.6;
       var x1 = c + r0 * Math.cos(a), y1 = c + r0 * Math.sin(a), x2 = c + (r0 + len) * Math.cos(a), y2 = c + (r0 + len) * Math.sin(a);
       g += '<line class="t' + v + '" x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) + '" style="--i:' + i + '"/>';
     });
     var hi = ratings.filter(function (v) { return v >= 4; }).length;
     return '<div class="ring" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + esc("Review ring: last " + n + " reviews, " + Math.round(100 * hi / n) + "% four or five stars") + '">' +
-      '<svg viewBox="0 0 120 120" aria-hidden="true"><g class="ring-ticks">' + g + '</g><circle class="ring-core" cx="60" cy="60" r="27"/></svg>' +
+      '<svg viewBox="0 0 120 120" aria-hidden="true"><g class="ring-ticks">' + g + '</g><circle class="ring-core" cx="60" cy="60" r="' + (small ? 16 : 27) + '"/></svg>' +
       (label != null ? '<div class="ring-label"><b class="num">' + label + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : "") + "</div>" : "") + "</div>";
   }
 
@@ -173,6 +216,7 @@
 
   function home() {
     document.title = "ProductPulse by " + owner;
+    currentSlug = null; markDir(null); setSections(null, null);
     load("data/index.json").then(function (idx) {
       var P = idx.products;
       var total = P.reduce(function (a, p) { return a + (p.total_reviews || 0); }, 0);
@@ -204,7 +248,7 @@
         t.addEventListener("pointermove", function (ev) { var r = t.getBoundingClientRect(); t.style.setProperty("--mx", (ev.clientX - r.left) + "px"); t.style.setProperty("--my", (ev.clientY - r.top) + "px"); });
       });
       reveal(main);
-      countUp(main);
+      countOnView(main);
     }).catch(function () {
       main.innerHTML = '<div class="wrap empty"><h1>No data yet</h1><p>The pipeline has not finished its first run. Briefs for all five products appear here automatically once it does.</p></div>';
     });
@@ -240,8 +284,7 @@
     var dl = rec.avg_rating != null && pri.avg_rating != null ? rec.avg_rating - pri.avg_rating : null;
     var delta = dl == null || Math.abs(dl) < 0.05 ? "" : '<span class="delta ' + (dl > 0 ? "up" : "down") + '">' + (dl > 0 ? "+" : "−") + Math.abs(dl).toFixed(2) + "</span>";
 
-    var sw = all.map(function (x) { return '<a class="glass" href="#' + esc(x.slug) + '"' + (x.slug === p.slug ? ' aria-current="page"' : "") + ">" + esc(x.name) + "</a>"; }).join("");
-    var h = '<section class="phero"><div class="wrap"><div class="crumbs"><a href="#">All briefs</a>' + (sw ? '<nav class="switcher" aria-label="Switch product">' + sw + "</nav>" : "") + "</div>" +
+    var h = '<section class="phero"><div class="wrap"><div class="pkicker rise">Product brief, updated ' + fmtDate((ins && ins.created_at) || (data.app_store || {}).captured_at, true) + "</div>" +
       '<div class="ptitle rise" style="--d:.05s"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + '.</div></div><div class="pring">' + ring((s.barcode || []).slice(-180), 230, fix(app.avg_rating), "App Store rating") + "</div></div>";
     if (ins) {
       h += '<p class="phead rise" style="--d:.15s">' + esc(ins.headline) + "</p>";
@@ -251,7 +294,7 @@
 
     if (ins && ins.evidence_map) h += ticker(Object.keys(ins.evidence_map).map(function (k) { var q = ins.evidence_map[k]; return { text: q.text.length > 170 ? q.text.slice(0, 168) + "…" : q.text, rating: q.rating }; }), "In their words");
     var visible = SECTIONS.filter(function (x) { return ins || ["evidence", "reviews", "coverage"].indexOf(x[0]) >= 0; });
-    h += '<nav class="subnav" aria-label="Sections"><ul>' + visible.map(function (x) { return '<li><a class="glass" href="#' + esc(p.slug) + "/" + x[0] + '" data-sec="' + x[0] + '">' + x[1] + "</a></li>"; }).join("") + "</ul></nav>";
+    currentSlug = p.slug; markDir(p.slug); setSections(p.slug, visible);
     h += '<div class="wrap">';
 
     if (ins) h += sec("summary", "Summary", "The three things to know, how the evidence leads to a decision, and the executive brief.", summaryHtml(ins, s));
@@ -283,7 +326,7 @@
     else h += '<p class="prov"></p>';
     h += "</div>";
     main.innerHTML = h;
-    countUp(main);
+    countOnView(main);
     wireChart();
     wireReviews(data);
     wireSpy(p.slug);
@@ -668,19 +711,23 @@
   function wireSpy(slug) {
     if (spy) spy.disconnect();
     var links = {};
-    main.querySelectorAll(".subnav a").forEach(function (a) { links[a.getAttribute("data-sec")] = a; });
+    document.querySelectorAll("#side-sec a").forEach(function (a) { links[a.getAttribute("data-sec")] = a; });
+    var ind = document.querySelector("#side-sec .sec-ind");
+    function mark(a) {
+      Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", links[k] === a); });
+      if (ind && a) { ind.style.transform = "translateY(" + a.offsetTop + "px)"; ind.style.height = a.offsetHeight + "px"; }
+    }
     spy = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
-        Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === e.target.id); });
-        if (links[e.target.id] && links[e.target.id].scrollIntoView && window.innerWidth < 680) links[e.target.id].parentNode.parentNode.scrollLeft = links[e.target.id].offsetLeft - 12;
+        if (links[e.target.id]) mark(links[e.target.id]);
       });
     }, { rootMargin: "-30% 0px -60% 0px" });
     var first = links.summary || links.evidence;
-    if (first) first.classList.add("on");
+    if (first) mark(first);
     if (wireSpy.onScroll) window.removeEventListener("scroll", wireSpy.onScroll);
     wireSpy.onScroll = function () {
-      if (window.scrollY < 250 && first) Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", links[k] === first); });
+      if (window.scrollY < 250 && first) mark(first);
     };
     window.addEventListener("scroll", wireSpy.onScroll, { passive: true });
     main.querySelectorAll(".psec").forEach(function (s) { spy.observe(s); });
@@ -689,6 +736,7 @@
   // ---------- Method ----------
   function method() {
     document.title = "How it works | ProductPulse";
+    currentSlug = null; markDir(null); setSections(null, null);
     var steps = [
       ["Collect", "A scheduled GitHub Actions job pulls recent US App Store reviews, App Store ratings for each product and its competitors, Google News headlines and Hacker News stories."],
       ["Store", "Everything lands in Supabase Postgres. Reviews are de-duplicated, so history accumulates with every run."],
@@ -718,7 +766,7 @@
   function reveal(root) {
     if (revealObs) revealObs.disconnect();
     if (reduce || !("IntersectionObserver" in window)) return;
-    var nodes = root.querySelectorAll(".psec-head, .kpis, .overview-grid > .panel, .chart-card, .rx-bar, .strip, .scr, .chain, .matrix, .ticker, .takeaways > li, .release, .next-steps > .panel, .actions, .rec, .jtbd > .panel, .positioning, .table-wrap, .swot, .signals > .panel, .item, .coverage, .tile, .section-head, .flow, .mcols > .panel");
+    var nodes = root.querySelectorAll(".psec-head, .kpis, .overview-grid > .panel, .chart-card, .rx-bar, .stat-line, .sub-h, .strip, .scr, .chain, .matrix, .ticker, .takeaways > li, .release, .next-steps > .panel, .actions, .rec, .jtbd > .panel, .positioning, .table-wrap, .swot, .signals > .panel, .item, .coverage, .tile, .section-head, .flow, .mcols > .panel");
     nodes.forEach(function (n) {
       var sib = Array.prototype.indexOf.call(n.parentNode.children, n);
       n.classList.add("reveal");
@@ -733,13 +781,15 @@
   // ---------- Router ----------
   function route(initial) {
     var h = location.hash || "", parts = h.slice(1).split("/");
-    setNav(h === "#method" ? "#method" : "#");
-    if (spy && !(parts[0] && document.querySelector('.switcher a[aria-current][href="#' + parts[0] + '"]'))) { spy.disconnect(); spy = null; }
+    setNav(h);
+    document.body.classList.remove("side-open");
+    var mb = document.querySelector(".menu-btn"); if (mb) mb.setAttribute("aria-expanded", "false");
+    if (spy && parts[0] !== currentSlug) { spy.disconnect(); spy = null; }
     if (!parts[0]) { home(); }
     else if (parts[0] === "method") { method(); }
     else {
       var slug = parts[0].replace(/[^a-z0-9-]/gi, ""), target = parts[1];
-      var same = document.querySelector('.switcher a[aria-current][href="#' + slug + '"]');
+      var same = currentSlug === slug && document.getElementById("summary") || (currentSlug === slug && document.getElementById("evidence"));
       if (same && target) { var el = document.getElementById(target); if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); return; }
       product(slug);
       if (target) setTimeout(function () { var el = document.getElementById(target); if (el) el.scrollIntoView(); }, 300);
@@ -747,5 +797,26 @@
     if (!initial && !(parts[1])) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
   }
   window.addEventListener("hashchange", function () { route(false); });
+  load("data/index.json").then(function (idx) { buildDirectory(idx.products); }).catch(function () {});
+  var menuBtn = document.querySelector(".menu-btn");
+  if (menuBtn) menuBtn.addEventListener("click", function () {
+    var open = document.body.classList.toggle("side-open");
+    menuBtn.setAttribute("aria-expanded", open);
+  });
+
+  // Scroll-linked motion: reading progress, gentle parallax on hero elements and the light fields.
+  var bar = document.querySelector(".progress i"), aur = document.querySelector(".aurora"), ticking = false;
+  function onScroll() {
+    ticking = false;
+    var y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+    if (bar) bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, y / max) : 0) + ")";
+    if (reduce) return;
+    if (aur) aur.style.transform = "translateY(" + Math.max(-y * 0.06, -280) + "px)";
+    var hero = main.querySelector(".hero > .wrap, .phero > .wrap, .mhero > .wrap");
+    if (hero && y < 900) { hero.style.transform = "translateY(" + y * 0.12 + "px)"; hero.style.opacity = Math.max(0.2, 1 - y / 900); }
+    var pr = main.querySelector(".pring .ring");
+    if (pr && y < 1000) pr.style.transform = "rotate(" + y * 0.08 + "deg) scale(" + (1 - Math.min(y, 600) / 3000) + ")";
+  }
+  window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   route(true);
 })();
