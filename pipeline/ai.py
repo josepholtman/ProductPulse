@@ -155,4 +155,4 @@ Sizes: 3-5 pain_points, 2-3 delights, 3-4 feature_requests, 4 recommendations, 2
 def synthesize(claude, model, product, payload_text):
     user = (f"Product: {product['name']} by {product['company']} — {product['kind']}, {product['category']}.\n\n"
             + payload_text)
-    return claude.call_json(model, SYNTH_SYSTEM, user, max_tokens=7000)
+    return claude.call_json(model, SYNTH_SYSTEM, user, max_tokens=6000)

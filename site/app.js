@@ -1,10 +1,17 @@
 (function () {
   "use strict";
   var main = document.getElementById("main");
-  var owner = (window.PP_CONFIG && window.PP_CONFIG.ownerName) || "";
-  document.querySelectorAll("[data-owner]").forEach(function (el) { el.textContent = owner; });
-  var cache = {};
+  var CFG = window.PP_CONFIG || {};
+  var owner = CFG.ownerName || "";
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var cache = {}, spy = null;
 
+  document.querySelectorAll("[data-owner]").forEach(function (el) { el.textContent = owner; });
+  document.querySelectorAll("[data-linkedin]").forEach(function (el) {
+    if (CFG.linkedin) { el.href = CFG.linkedin; el.setAttribute("aria-label", owner + " on LinkedIn (opens in a new tab)"); }
+  });
+
+  // ---------- helpers ----------
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -12,335 +19,388 @@
   }
   function load(url) {
     if (!cache[url]) {
-      cache[url] = fetch(url, { cache: "no-cache" }).then(function (r) {
-        if (!r.ok) throw new Error(r.status);
-        return r.json();
-      });
+      cache[url] = fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
       cache[url].catch(function () { delete cache[url]; });
     }
     return cache[url];
   }
   function d(s) { return s ? new Date(String(s).length <= 10 ? s + "T00:00:00Z" : s) : null; }
-  function fmtDate(s, withYear) {
+  function fmtDate(s, yr) {
     var x = d(s); if (!x || isNaN(x)) return "";
-    var o = { month: "short", day: "numeric", timeZone: "UTC" };
-    if (withYear) o.year = "numeric";
+    var o = { month: "short", day: "numeric", timeZone: "UTC" }; if (yr) o.year = "numeric";
     return x.toLocaleDateString("en-US", o);
   }
   function num(n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); }
   function fix(n, k) { return n == null || isNaN(n) ? "–" : Number(n).toFixed(k == null ? 1 : k); }
   function stars(n) {
     n = Math.round(n || 0);
-    return '<span class="stars" aria-label="' + n + ' out of 5 stars">' + "★★★★★".slice(0, n) + '<span aria-hidden="true" style="opacity:.3">' + "★★★★★".slice(0, 5 - n) + "</span></span>";
+    return '<span class="stars" aria-label="' + n + ' out of 5 stars">' + "★★★★★".slice(0, n) + '<span aria-hidden="true">' + "★★★★★".slice(0, 5 - n) + "</span></span>";
   }
-  function barcode(ratings, big) {
-    if (!ratings || !ratings.length) return "";
-    var lo = ratings.filter(function (r) { return r <= 2; }).length;
-    var hi = ratings.filter(function (r) { return r >= 4; }).length;
-    var label = "Last " + ratings.length + " reviews, oldest to newest: " + Math.round(100 * hi / ratings.length) +
-      "% four or five stars, " + Math.round(100 * lo / ratings.length) + "% one or two stars";
-    return '<div class="barcode' + (big ? " big" : "") + '" role="img" aria-label="' + esc(label) + '">' +
-      ratings.map(function (r, i) { return '<i class="r' + r + '"' + (big ? ' style="--i:' + i + '"' : "") + "></i>"; }).join("") + "</div>";
+  function barcode(r, big) {
+    if (!r || !r.length) return "";
+    var hi = r.filter(function (x) { return x >= 4; }).length, lo = r.filter(function (x) { return x <= 2; }).length;
+    var lab = "Last " + r.length + " reviews, oldest to newest: " + Math.round(100 * hi / r.length) + "% four or five stars, " + Math.round(100 * lo / r.length) + "% one or two stars";
+    return '<div class="barcode' + (big ? " big" : "") + '" role="img" aria-label="' + esc(lab) + '">' + r.map(function (x) { return '<i class="r' + x + '"></i>'; }).join("") + "</div>";
   }
-  var legend = '<div class="legend" aria-hidden="true"><span>Each stroke is one review</span>' +
-    [1, 2, 3, 4, 5].map(function (n) { return '<span><i class="r' + n + '"></i>' + n + "★</span>"; }).join("") + "</div>";
+  var legend = '<div class="legend" aria-hidden="true">' + [1, 2, 3, 4, 5].map(function (n) { return '<span><i class="r' + n + '"></i>' + n + "★</span>"; }).join("") + "</div>";
 
-  function setNav(hash) {
-    document.querySelectorAll(".topnav a").forEach(function (a) {
-      var h = a.getAttribute("href");
-      if ((h === "#" && (hash === "" || hash === "#")) || h === hash) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
+  // Count numbers up once when a page renders (a response to navigation).
+  function countUp(root) {
+    root.querySelectorAll("[data-count]").forEach(function (el) {
+      var to = parseFloat(el.getAttribute("data-count")), dec = +el.getAttribute("data-dec") || 0, suf = el.getAttribute("data-suf") || "";
+      if (isNaN(to)) return;
+      var fmt = function (v) { return (dec ? v.toFixed(dec) : Math.round(v).toLocaleString("en-US")) + suf; };
+      if (reduce) { el.firstChild.nodeValue = fmt(to); return; }
+      var t0 = performance.now(), dur = 700;
+      (function step(t) {
+        var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+        el.firstChild.nodeValue = fmt(to * e);
+        if (p < 1) requestAnimationFrame(step);
+      })(t0);
+    });
+  }
+  function counter(value, dec, suf) {
+    if (value == null || isNaN(value)) return "–";
+    return '<span data-count="' + value + '" data-dec="' + (dec || 0) + '" data-suf="' + (suf || "") + '">' + (dec ? Number(value).toFixed(dec) : num(Math.round(value))) + (suf || "") + "</span>";
+  }
+
+  function setNav(h) {
+    document.querySelectorAll(".topnav a:not(.li-btn)").forEach(function (a) {
+      var target = a.getAttribute("href");
+      var on = (target === "#method" && h === "#method") || (target === "#" && h !== "#method");
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
   }
 
   // ---------- Home ----------
-  function home() {
-    document.title = "ProductPulse: live customer insight briefs";
-    load("data/index.json").then(function (idx) {
-      var rows = idx.products.map(function (p) {
-        var head = p.headline ? '<p class="prow-head">' + esc(p.headline) + "</p>"
-          : '<p class="prow-head pending">First brief arrives after the next scheduled refresh.</p>';
-        return '<li class="prow"><a href="#' + esc(p.slug) + '">' +
-          '<div><div class="prow-name">' + esc(p.name) + '</div><div class="prow-kind">' + esc(p.kind) + "</div></div>" +
-          '<div class="prow-bar">' + barcode(p.barcode) + head + "</div>" +
-          '<div class="prow-score"><b>' + fix(p.app_store_rating) + "</b><span>App Store rating</span></div></a></li>";
-      }).join("");
-      main.innerHTML =
-        '<section class="intro"><h1>What customers are telling five product teams right now</h1>' +
-        "<p>Every few days this site pulls fresh App Store reviews and news, tags every review, and has Claude write a brief a product team could act on: what is breaking, what people want, and what to build next.</p>" +
-        (owner ? '<p class="byline">A project by ' + esc(owner) + ". Last refreshed " + fmtDate(idx.generated_at, true) + ".</p>" : "") +
-        "</section>" + legend + '<ul class="plist">' + rows + "</ul>";
-    }).catch(emptyState);
+  function movingAvg(a, w) {
+    return a.map(function (_, i) {
+      var s = a.slice(Math.max(0, i - w + 1), i + 1);
+      return s.reduce(function (x, y) { return x + y; }, 0) / s.length;
+    });
+  }
+  function pulse(products) {
+    var segs = products.filter(function (p) { return p.barcode && p.barcode.length > 8; });
+    if (!segs.length) return "";
+    var W = 1180, H = 140, gap = 26, top = 10, bot = 26;
+    var segW = (W - gap * (segs.length - 1)) / segs.length;
+    var y = function (v) { return top + (H - top - bot) * (5 - v) / 4; };
+    var g = '<line class="base" x1="0" x2="' + W + '" y1="' + y(3) + '" y2="' + y(3) + '"/>';
+    segs.forEach(function (p, k) {
+      var pts = movingAvg(p.barcode, 9), x0 = k * (segW + gap);
+      var path = pts.map(function (v, i) { return (i ? "L" : "M") + (x0 + segW * i / (pts.length - 1)).toFixed(1) + " " + y(v).toFixed(1); }).join(" ");
+      var len = Math.round(segW * 1.6), delay = (k * 0.18).toFixed(2) + "s";
+      var last = pts[pts.length - 1];
+      g += '<path class="seg" d="' + path + '" style="--len:' + len + ";--delay:" + delay + '"/>';
+      g += '<circle class="dot" cx="' + (x0 + segW) + '" cy="' + y(last) + '" r="4" style="--delay:' + (k * 0.18 + 1).toFixed(2) + 's"/>';
+      g += '<text x="' + x0 + '" y="' + (H - 8) + '">' + esc(p.name) + "</text>";
+    });
+    return '<div class="pulse-wrap"><svg class="pulse-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Rolling average star rating of the most recent reviews for each product">' + g +
+      '</svg><p class="pulse-cap">The pulse: rolling average star rating across each product’s most recent reviews. Higher is happier.</p></div>';
   }
 
-  function emptyState() {
-    main.innerHTML = '<div class="empty"><h1>No data yet</h1><p>The pipeline has not finished its first run. Once it does, briefs for all five products appear here automatically.</p></div>';
+  function home() {
+    document.title = "ProductPulse by " + owner;
+    load("data/index.json").then(function (idx) {
+      var P = idx.products;
+      var total = P.reduce(function (a, p) { return a + (p.total_reviews || 0); }, 0);
+      var briefs = P.filter(function (p) { return p.headline; }).length;
+      var tiles = P.map(function (p) {
+        return '<a class="tile" href="#' + esc(p.slug) + '"><div class="tile-top"><div><div class="tile-kind">' + esc(p.kind) + "</div><h3>" + esc(p.name) + "</h3></div>" +
+          '<div class="tile-rating"><b class="num">' + fix(p.app_store_rating) + "</b><span>App Store</span></div></div>" +
+          (p.headline ? '<p class="tile-head">' + esc(p.headline) + "</p>" : '<p class="tile-head pending">First brief arrives after the next refresh.</p>') +
+          barcode(p.barcode) +
+          '<div class="tile-foot">' + (p.health ? '<span class="chip ' + esc(p.health) + '">' + esc(p.health) + "</span>" : "<span></span>") + '<span class="tile-cta">Open brief</span></div></a>';
+      }).join("");
+      tiles += '<a class="tile method" href="#method"><div class="tile-kind" style="color:var(--band-muted)">Behind the scenes</div><h3>How the pipeline works</h3>' +
+        "<p>Scheduled collection, AI tagging, code-computed statistics and verified citations, for a few dollars a month.</p><div class=\"tile-foot\"><span></span><span class=\"tile-cta\">See the method</span></div></a>";
+      main.innerHTML =
+        '<section class="hero"><div class="wrap">' +
+        "<h1>Live product briefs from what customers actually say</h1>" +
+        '<p class="hero-lede">Every few days ProductPulse collects fresh App Store reviews and news for five products, tags every review, and has Claude write the brief a product team would act on: what is breaking, what people want, and what to build next.</p>' +
+        '<p class="hero-by">Designed and built by <a href="' + esc(CFG.linkedin || "#") + '" target="_blank" rel="noopener">' + esc(owner) + "</a></p>" +
+        pulse(P) +
+        '<div class="hero-stats"><div><b class="num">' + counter(total) + "</b><span>Reviews analyzed</span></div><div><b class=\"num\">" + counter(P.length) + "</b><span>Products tracked</span></div>" +
+        '<div><b class="num">' + counter(briefs) + "</b><span>AI briefs live</span></div><div><b>" + fmtDate(idx.generated_at) + "</b><span>Last refresh, repeats every 3 days</span></div></div>" +
+        "</div></section>" +
+        '<div class="wrap"><div class="section-head"><div><h2>The briefs</h2><p>Each stripe is one recent review, colored by its star rating.</p></div>' + legend + "</div>" +
+        '<div class="grid">' + tiles + "</div></div>";
+      countUp(main);
+    }).catch(function () {
+      main.innerHTML = '<div class="wrap empty"><h1>No data yet</h1><p>The pipeline has not finished its first run. Briefs for all five products appear here automatically once it does.</p></div>';
+    });
   }
 
   // ---------- Product ----------
+  var SECTIONS = [["overview", "Overview"], ["brief", "Brief"], ["backlog", "Backlog"], ["strategy", "Strategy"], ["customers", "Customers"], ["coverage", "Coverage"]];
+
   function product(slug) {
-    load("data/" + slug + ".json").then(function (data) { renderProduct(data); }).catch(function () {
-      main.innerHTML = '<div class="empty"><h1>That brief does not exist</h1><p><a href="#">See all briefs</a></p></div>';
-    });
+    Promise.all([load("data/" + slug + ".json"), load("data/index.json").catch(function () { return { products: [] }; })])
+      .then(function (r) { renderProduct(r[0], r[1].products); })
+      .catch(function () { main.innerHTML = '<div class="wrap empty"><h1>That brief does not exist</h1><p><a href="#">See all briefs</a></p></div>'; });
   }
 
   function quote(ev, ref) {
     var q = ev && ev[ref]; if (!q) return "";
-    return '<blockquote class="q">“' + esc(q.text) + '”<footer>' + stars(q.rating) + " App Store review, " +
-      fmtDate(q.date, true) + (q.version ? ", version " + esc(q.version) : "") + "</footer></blockquote>";
+    return '<blockquote class="q">“' + esc(q.text) + "”<footer>" + stars(q.rating) + " App Store review, " + fmtDate(q.date, true) + (q.version ? ", version " + esc(q.version) : "") + "</footer></blockquote>";
   }
   function quotes(ev, refs) {
     refs = (refs || []).filter(function (r) { return ev && ev[r]; });
     if (!refs.length) return "";
-    var first = quote(ev, refs[0]);
     var rest = refs.slice(1).map(function (r) { return quote(ev, r); }).join("");
-    return first + (rest ? '<details class="more"><summary>' + (refs.length - 1) + " more " + (refs.length === 2 ? "quote" : "quotes") + "</summary>" + rest + "</details>" : "");
+    return quote(ev, refs[0]) + (rest ? '<details class="more"><summary>' + (refs.length - 1) + " more " + (refs.length === 2 ? "quote" : "quotes") + "</summary>" + rest + "</details>" : "");
+  }
+  function sec(id, title, sub, inner) {
+    return '<section class="psec" id="' + id + '" aria-labelledby="' + id + '-h"><div class="psec-head"><h2 id="' + id + '-h">' + title + "</h2>" + (sub ? "<p>" + sub + "</p>" : "") + "</div>" + inner + "</section>";
   }
 
-  function renderProduct(data) {
+  function renderProduct(data, all) {
     var p = data.product, s = data.stats || {}, ins = data.insight, app = data.app_store || {};
     document.title = p.name + " brief | ProductPulse";
-    var recent = s.recent || {}, prior = s.prior || {};
-    var dl = (recent.avg_rating != null && prior.avg_rating != null) ? recent.avg_rating - prior.avg_rating : null;
-    var delta = dl == null || Math.abs(dl) < 0.05 ? "" :
-      '<span class="delta ' + (dl > 0 ? "up" : "down") + '">' + (dl > 0 ? "+" : "−") + Math.abs(dl).toFixed(2) + "</span>";
+    var rec = s.recent || {}, pri = s.prior || {};
+    var dl = rec.avg_rating != null && pri.avg_rating != null ? rec.avg_rating - pri.avg_rating : null;
+    var delta = dl == null || Math.abs(dl) < 0.05 ? "" : '<span class="delta ' + (dl > 0 ? "up" : "down") + '">' + (dl > 0 ? "+" : "−") + Math.abs(dl).toFixed(2) + "</span>";
 
-    var html = '<a class="back" href="#">All briefs</a>' +
-      '<header class="phead"><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(p.company) + ", " + esc(p.category.toLowerCase()) + ". " + esc(p.kind) + ".</div>";
+    var sw = all.map(function (x) { return '<a href="#' + esc(x.slug) + '"' + (x.slug === p.slug ? ' aria-current="page"' : "") + ">" + esc(x.name) + "</a>"; }).join("");
+    var h = '<section class="phero"><div class="wrap"><div class="crumbs"><a href="#">All briefs</a>' + (sw ? '<nav class="switcher" aria-label="Switch product">' + sw + "</nav>" : "") + "</div>" +
+      '<div class="ptitle"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + ".</div></div></div>";
     if (ins) {
-      html += '<p class="pheadline">' + esc(ins.headline) + "</p>";
-      if (ins.health) html += '<span class="status ' + esc(ins.health.status) + '">' + esc(ins.health.status) + '</span><span class="status-why">' + esc(ins.health.rationale) + "</span>";
+      h += '<p class="phead">' + esc(ins.headline) + "</p>";
+      if (ins.health) h += '<div class="phealth"><span class="chip ' + esc(ins.health.status) + '">' + esc(ins.health.status) + "</span><span>" + esc(ins.health.rationale) + "</span></div>";
     }
-    html += "</header>";
-    if (s.barcode && s.barcode.length) {
-      html += legend + barcode(s.barcode, true) + '<div class="barcode-cap"><span>Oldest of the last ' + s.barcode.length + "</span><span>Newest</span></div>";
+    h += "</div></section>";
+
+    var visible = SECTIONS.filter(function (x) { return ins || ["overview", "coverage"].indexOf(x[0]) >= 0; });
+    h += '<nav class="subnav" aria-label="Sections"><ul>' + visible.map(function (x) { return '<li><a href="#' + esc(p.slug) + "/" + x[0] + '" data-sec="' + x[0] + '">' + x[1] + "</a></li>"; }).join("") + "</ul></nav>";
+    h += '<div class="wrap">';
+
+    // Overview
+    var ov = '<div class="kpis">' +
+      kpi(counter(s.total_reviews), "Reviews analyzed" + (s.first_date ? " since " + fmtDate(s.first_date, true) : "")) +
+      kpi(counter(rec.avg_rating, 2) + delta, "Average rating, recent period") +
+      kpi(counter(app.avg_rating, 1), "App Store rating, " + num(app.rating_count) + " ratings") +
+      kpi(counter(s.sentiment ? s.sentiment.neg : null, 0, "%"), "Reviews with negative sentiment") + "</div>";
+    if (s.period_label) ov += '<p class="period">Recent period compares ' + esc(s.period_label) + ".</p>";
+    ov += '<div class="overview-grid">' + trendPanel(s) + themesPanel(s) + "</div>";
+    if (s.barcode && s.barcode.length) ov += '<div class="panel strip"><h3>Every recent review at a glance</h3><p class="hint">One stripe per review, oldest on the left.</p>' + barcode(s.barcode, true) +
+      '<div class="strip-cap"><span>Oldest of the last ' + s.barcode.length + "</span>" + legend + "<span>Newest</span></div></div>";
+    h += sec("overview", "Overview", null, ov);
+
+    if (ins) {
+      h += sec("brief", "Executive brief", "Situation, complication, resolution: the answer first, then the reasoning.", briefHtml(ins));
+      h += sec("backlog", "Product backlog", "Recommendations ranked by RICE, plus the feature requests behind them framed as jobs to be done.", backlogHtml(ins));
+      h += sec("strategy", "Strategy", "Where the product stands against its competitive set and the market.", strategyHtml(ins, data));
+      h += sec("customers", "Voice of the customer", "The problems and delights behind the numbers, each backed by real reviews.", vocHtml(ins));
+    } else {
+      h += sec("brief", "The brief is being prepared", "Reviews are collected. The first AI brief is written on the next scheduled run.", "");
     }
-    html += '<div class="figures">' +
-      fig(num(s.total_reviews), "Reviews analyzed" + (s.first_date ? " since " + fmtDate(s.first_date, true) : "")) +
-      fig(fix(recent.avg_rating, 2) + delta, "Average rating, recent period", s.period_label) +
-      fig(fix(app.avg_rating), "App Store rating from " + num(app.rating_count) + " ratings") +
-      fig((s.sentiment ? s.sentiment.neg : "–") + "%", "Reviews with negative sentiment") + "</div>";
-    if (s.period_label) html += '<p class="rice-note" style="margin-top:12px">Recent period compares ' + esc(s.period_label) + ".</p>";
-
-    if (ins) html += lenses(ins, data);
-    else html += '<section class="block"><h2>The brief is being prepared</h2><p class="sub">Reviews are collected. The first AI brief is written on the next scheduled run.</p></section>';
-
-    html += themesBlock(s);
-    html += trendBlock(s);
-    if (ins) html += vocBlock(ins);
-    html += coverageBlock(data.coverage);
-    if (ins) html += '<p class="prov">Brief written ' + fmtDate(ins.created_at, true) + " by " + esc(ins.model) + " from " + num(s.total_reviews) +
-      " reviews. Every number above is computed by code, not the model. Quotes are verbatim review excerpts; the model can only cite reviews it was shown, and citations are checked before publishing. <a href=\"#method\">How it works</a>.</p>";
-    main.innerHTML = html;
-    wireTabs();
+    h += coverageHtml(data.coverage);
+    if (ins) h += '<p class="prov">Brief written ' + fmtDate(ins.created_at, true) + " by " + esc(ins.model) + " from " + num(s.total_reviews) +
+      ' reviews. Every number is computed by code, not the model. Quotes are verbatim review excerpts; the model can only cite reviews it was shown, and citations are checked before publishing. <a href="#method">How it works</a>.</p>';
+    else h += '<p class="prov"></p>';
+    h += "</div>";
+    main.innerHTML = h;
+    countUp(main);
+    wireChart();
+    wireSpy(p.slug);
   }
 
-  function fig(big, label, title) {
-    return '<div class="fig"' + (title ? ' title="' + esc(title) + '"' : "") + "><b>" + big + "</b><span>" + esc(label) + "</span></div>";
+  function kpi(big, label) { return '<div class="kpi"><b class="num">' + big + "</b><span>" + esc(label) + "</span></div>"; }
+
+  function trendPanel(s) {
+    var pts = (s.series && s.series.points) || [];
+    if (pts.length < 2) return '<div class="panel"><h3>Rating trend</h3><p class="hint">The trend line appears once reviews span at least two ' + esc((s.series && s.series.granularity) || "day") + "s.</p></div>";
+    var W = 640, H = 380, L = 34, R = 10, T = 14, B = 30;
+    var t0 = d(pts[0].date).getTime(), t1 = d(pts[pts.length - 1].date).getTime();
+    var X = pts.map(function (p) { return L + (W - L - R) * (t1 === t0 ? 0.5 : (d(p.date).getTime() - t0) / (t1 - t0)); });
+    var y = function (v) { return T + (H - T - B) * (5 - v) / 4; };
+    var maxC = Math.max.apply(null, pts.map(function (p) { return p.count; }));
+    var bw = Math.max(2, Math.min(18, (W - L - R) / pts.length * 0.55));
+    var g = "";
+    [1, 2, 3, 4, 5].forEach(function (v) { g += '<line class="grid-l" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "★</text>"; });
+    pts.forEach(function (p, i) { var hh = (H - T - B) * 0.3 * p.count / maxC; g += '<rect class="vol" x="' + (X[i] - bw / 2) + '" y="' + (H - B - hh) + '" width="' + bw + '" height="' + hh + '" rx="2"/>'; });
+    var line = pts.map(function (p, i) { return (i ? "L" : "M") + X[i].toFixed(1) + " " + y(p.avg).toFixed(1); }).join(" ");
+    g += '<path class="area" d="' + line + " L" + X[X.length - 1].toFixed(1) + " " + (H - B) + " L" + X[0].toFixed(1) + " " + (H - B) + ' Z"/><path class="line" d="' + line + '"/>';
+    g += '<line class="cross" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '"/><circle class="hot" r="5" cx="0" cy="0"/>';
+    [0, pts.length - 1].forEach(function (i, k) { g += '<text x="' + X[i] + '" y="' + (H - 8) + '" text-anchor="' + (k ? "end" : "start") + '">' + fmtDate(pts[i].date, true) + "</text>"; });
+    var data = pts.map(function (p, i) { return [X[i], y(p.avg), p.date, p.avg, p.count]; });
+    return '<div class="panel"><h3>Rating trend</h3><p class="hint">Average stars per ' + esc(s.series.granularity) + ", with review volume as bars. Hover or tap for detail.</p>" +
+      '<div class="chart" data-pts=\'' + esc(JSON.stringify(data)) + '\' data-w="' + W + '"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc("Average rating per " + s.series.granularity + " from " + fmtDate(pts[0].date, true) + " to " + fmtDate(pts[pts.length - 1].date, true)) + '">' + g + '</svg><div class="ctip" aria-hidden="true"></div></div></div>';
   }
 
-  function lenses(ins, data) {
-    var tabs = [["brief", "Executive brief"], ["backlog", "Product backlog"], ["strategy", "Strategy"]];
-    var h = '<section class="block"><h2>The brief</h2><p class="sub">Three views of the same evidence: what a leader needs to know, what the product team should build, and where the product stands in its market.</p>' +
-      '<div class="tabs" role="tablist" aria-label="Brief view">' + tabs.map(function (t, i) {
-        return '<button role="tab" id="tab-' + t[0] + '" aria-controls="panel-' + t[0] + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '">' + t[1] + "</button>";
-      }).join("") + "</div>";
-    h += panel("brief", true, briefPanel(ins));
-    h += panel("backlog", false, backlogPanel(ins));
-    h += panel("strategy", false, strategyPanel(ins, data));
-    return h + "</section>";
-  }
-  function panel(id, show, inner) {
-    return '<div class="panel" role="tabpanel" id="panel-' + id + '" aria-labelledby="tab-' + id + '"' + (show ? "" : " hidden") + ">" + inner + "</div>";
+  function wireChart() {
+    main.querySelectorAll(".chart[data-pts]").forEach(function (c) {
+      var pts = JSON.parse(c.getAttribute("data-pts")), W = +c.getAttribute("data-w");
+      var svg = c.querySelector("svg"), tip = c.querySelector(".ctip"), cross = c.querySelector(".cross"), hot = c.querySelector(".hot");
+      function show(ev) {
+        var r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, best = pts[0];
+        pts.forEach(function (p) { if (Math.abs(p[0] - x) < Math.abs(best[0] - x)) best = p; });
+        cross.setAttribute("x1", best[0]); cross.setAttribute("x2", best[0]);
+        hot.setAttribute("cx", best[0]); hot.setAttribute("cy", best[1]);
+        tip.innerHTML = "<b>" + Number(best[3]).toFixed(2) + "★</b> from " + best[4] + " reviews<br>" + fmtDate(best[2], true);
+        tip.style.left = (best[0] * r.width / W) + "px"; tip.style.top = (best[1] * r.height / svg.viewBox.baseVal.height) + "px";
+        c.classList.add("active");
+      }
+      svg.addEventListener("pointermove", show);
+      svg.addEventListener("pointerdown", show);
+      svg.addEventListener("pointerleave", function () { c.classList.remove("active"); });
+    });
   }
 
-  function briefPanel(ins) {
+  function themesPanel(s) {
+    var th = (s.themes || []).filter(function (t) { return t.key !== "other"; }).sort(function (a, b) { return b.recent_share_pct - a.recent_share_pct; }).slice(0, 8);
+    if (!th.length) return '<div class="panel"><h3>What reviews are about</h3><p class="hint">Themes appear after reviews are tagged.</p></div>';
+    var max = Math.max.apply(null, th.map(function (t) { return Math.max(t.recent_share_pct, t.prior_share_pct); })) || 1;
+    return '<div class="panel"><h3>What reviews are about</h3><p class="hint">Share of recent reviews touching each theme, and the change in percentage points.</p>' +
+      '<div class="theme-key"><span><i style="width:14px;height:8px;border-radius:9px;background:var(--brand)"></i>Recent</span><span><i style="width:2px;height:12px;background:var(--ink);opacity:.55"></i>Earlier</span></div><div class="themes">' +
+      th.map(function (t) {
+        var dl = t.recent_share_pct - t.prior_share_pct;
+        return '<div class="theme-row"><div class="theme-label" title="' + esc(t.label) + '">' + esc(t.label) + "<small>" + fix(t.avg_rating) + "★</small></div>" +
+          '<div class="theme-val num">' + fix(t.recent_share_pct, 0) + "%" + (Math.abs(dl) >= 1 ? "<em>" + (dl > 0 ? "+" : "−") + Math.abs(dl).toFixed(0) + "</em>" : "") + "</div>" +
+          '<div class="track" role="img" aria-label="' + esc(t.label + ": " + t.recent_share_pct + "% of recent reviews, " + t.prior_share_pct + "% earlier") + '"><div class="fill" style="width:' + (100 * t.recent_share_pct / max) + '%"></div><div class="mark" style="left:' + (100 * t.prior_share_pct / max) + '%"></div></div></div>';
+      }).join("") + "</div></div>";
+  }
+
+  function briefHtml(ins) {
     var e = ins.executive_brief || {};
-    var h = '<dl class="scr"><dt>Situation</dt><dd>' + esc(e.situation) + "</dd><dt>Complication</dt><dd>" + esc(e.complication) +
-      "</dd><dt>Resolution</dt><dd>" + esc(e.resolution) + "</dd></dl>";
-    if (e.top_actions && e.top_actions.length) h += '<div class="actions"><h3>Do next</h3><ol>' + e.top_actions.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ol></div>";
+    var h = '<div class="scr"><div><h3>Situation</h3><p>' + esc(e.situation) + "</p></div><div><h3>Complication</h3><p>" + esc(e.complication) + "</p></div><div><h3>Resolution</h3><p>" + esc(e.resolution) + "</p></div></div>";
+    if (e.top_actions && e.top_actions.length) h += '<div class="actions"><h3>Do next</h3><ol>' + e.top_actions.map(function (a) { return "<li><span>" + esc(a) + "</span></li>"; }).join("") + "</ol></div>";
     if (ins.changes_since_last && ins.changes_since_last.length) h += '<div class="changes"><b>Changed since the previous brief</b><ul>' + ins.changes_since_last.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul></div>";
     return h;
   }
 
-  function backlogPanel(ins) {
+  function backlogHtml(ins) {
     var ev = ins.evidence_map;
-    var h = '<p class="rice-note">Ranked by RICE: reach (share of reviews affected) × impact × confidence ÷ effort in person-months. Reach comes from the review data; impact, confidence and effort are the model’s estimates and should be validated with the team.</p>';
+    var h = '<p class="rice-note">RICE = reach × impact × confidence ÷ effort. Reach is the share of reviews touching the problem, taken from the data. Impact, confidence and effort are the model’s estimates, meant to start a team discussion.</p>';
     h += (ins.recommendations || []).map(function (r, i) {
       return '<details class="rec"' + (i === 0 ? " open" : "") + "><summary>" +
-        '<div class="rec-score">' + (r.rice == null ? "–" : fix(r.rice, 1)) + "<small>RICE</small></div>" +
+        '<span class="rank">' + (i + 1) + '</span><span class="rice num">' + (r.rice == null ? "–" : fix(r.rice, 1)) + "<small>RICE score</small></span>" +
         '<div><div class="rec-title">' + esc(r.title) + '</div><div class="rec-prob">' + esc(r.problem) + "</div></div>" +
-        '<span class="horizon">' + esc(r.horizon) + "</span></summary>" +
+        '<span class="horizon ' + esc(r.horizon) + '">' + esc(r.horizon) + '</span><span class="caret" aria-hidden="true"></span></summary>' +
         '<div class="rec-body"><div><h4>Proposal</h4><p>' + esc(r.proposal) + "</p></div>" +
-        '<div class="rice-parts"><span>Reach <b>' + esc(r.reach_pct) + "%</b></span><span>Impact <b>" + esc(r.impact) + "</b></span><span>Confidence <b>" +
-        Math.round((r.confidence || 0) * 100) + "%</b></span><span>Effort <b>" + esc(r.effort) + " person-months</b></span></div>" +
-        "<div><h4>Success metric</h4><p>" + esc(r.success_metric) + "</p></div>" +
-        "<div><h4>Risk or trade-off</h4><p>" + esc(r.risks) + "</p></div>" +
+        '<div class="rice-parts"><div><span>Reach</span><b>' + esc(r.reach_pct) + "%</b></div><div><span>Impact</span><b>" + esc(r.impact) + "</b></div><div><span>Confidence</span><b>" +
+        Math.round((r.confidence || 0) * 100) + "%</b></div><div><span>Effort</span><b>" + esc(r.effort) + " mo</b></div></div>" +
+        '<div class="two"><div><h4>Success metric</h4><p>' + esc(r.success_metric) + "</p></div><div><h4>Risk or trade-off</h4><p>" + esc(r.risks) + "</p></div></div>" +
         quotes(ev, r.evidence) + "</div></details>";
     }).join("");
     if (ins.feature_requests && ins.feature_requests.length) {
-      h += '<h3 class="h3">Feature requests as jobs to be done</h3><ul class="jtbd">' + ins.feature_requests.map(function (f) {
-        return "<li><h3>" + esc(f.title) + '</h3><p class="job">' + esc(f.jtbd) + '</p><p class="demand">' + esc(f.demand) + "</p></li>";
-      }).join("") + "</ul>";
+      h += '<h3 class="sub-h">Jobs to be done</h3><div class="jtbd">' + ins.feature_requests.map(function (f) {
+        return '<div class="panel"><h3>' + esc(f.title) + '</h3><p class="job">' + esc(f.jtbd) + '</p><p class="demand">' + esc(f.demand) + "</p></div>";
+      }).join("") + "</div>";
     }
     return h;
   }
 
-  function strategyPanel(ins, data) {
+  function strategyHtml(ins, data) {
     var st = ins.strategy || {}, h = "";
     if (st.positioning) h += '<p class="positioning">' + esc(st.positioning) + "</p>";
     var obs = {};
     (st.competitors || []).forEach(function (c) { obs[(c.name || "").toLowerCase()] = c; });
     var rows = (data.competitors || []).slice().sort(function (a, b) { return (b.rating_count || 0) - (a.rating_count || 0); });
     var app = data.app_store || {};
-    h += '<h3 class="h3">Competitive set</h3><div class="table-wrap"><table class="comp-table"><thead><tr><th scope="col">App</th><th scope="col">App Store rating</th><th scope="col">Ratings</th><th scope="col">What the evidence says</th></tr></thead><tbody>';
-    h += '<tr class="self"><td>' + esc(data.product.name) + '</td><td class="num">' + fix(app.avg_rating, 2) + '</td><td class="num">' + num(app.rating_count) + "</td><td></td></tr>";
+    var bar = function (v) { return '<div class="rbar"><span class="num">' + fix(v, 2) + '</span><div class="rbar-t"><div class="rbar-f" style="width:' + (v ? 100 * v / 5 : 0) + '%"></div></div></div>'; };
+    h += '<h3 class="sub-h">Competitive set</h3><div class="panel table-wrap"><table class="comp"><thead><tr><th scope="col">App</th><th scope="col">App Store rating</th><th scope="col">Ratings</th><th scope="col">What the evidence says</th></tr></thead><tbody>';
+    h += '<tr class="self"><td class="name">' + esc(data.product.name) + "</td><td>" + bar(app.avg_rating) + '</td><td class="num">' + num(app.rating_count) + '</td><td class="obs"></td></tr>';
     var shown = {};
     rows.forEach(function (c) {
-      var o = obs[(c.competitor_name || "").toLowerCase()];
-      shown[(c.competitor_name || "").toLowerCase()] = 1;
-      h += "<tr><td>" + esc(c.competitor_name) + '</td><td class="num">' + fix(c.avg_rating, 2) + '</td><td class="num">' + num(c.rating_count) + "</td><td>" +
-        (o ? esc(o.observation) + (o.implication ? " <span class=\"imp\">" + esc(o.implication) + "</span>" : "") : "") + "</td></tr>";
+      var k = (c.competitor_name || "").toLowerCase(), o = obs[k]; shown[k] = 1;
+      h += '<tr><td class="name">' + esc(c.competitor_name) + "</td><td>" + bar(c.avg_rating) + '</td><td class="num">' + num(c.rating_count) + '</td><td class="obs">' + (o ? esc(o.observation) + " " + esc(o.implication || "") : "") + "</td></tr>";
     });
     (st.competitors || []).forEach(function (c) {
       if (shown[(c.name || "").toLowerCase()]) return;
-      h += "<tr><td>" + esc(c.name) + '</td><td class="num">–</td><td class="num">–</td><td>' + esc(c.observation) + " " + esc(c.implication) + "</td></tr>";
+      h += '<tr><td class="name">' + esc(c.name) + '</td><td>–</td><td>–</td><td class="obs">' + esc(c.observation) + " " + esc(c.implication || "") + "</td></tr>";
     });
     h += "</tbody></table></div>";
-    var sw = st.swot || {};
-    var q = [["strengths", "Strengths"], ["weaknesses", "Weaknesses"], ["opportunities", "Opportunities"], ["threats", "Threats"]];
-    h += '<h3 class="h3">SWOT</h3><div class="swot">' + q.map(function (k) {
-      return "<div><h3>" + k[1] + "</h3><ul>" + (sw[k[0]] || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
+    var swot = st.swot || {};
+    var q = [["strengths", "Strengths", "var(--s5)"], ["weaknesses", "Weaknesses", "var(--s1)"], ["opportunities", "Opportunities", "var(--brand)"], ["threats", "Threats", "var(--s3)"]];
+    h += '<h3 class="sub-h">SWOT</h3><div class="swot">' + q.map(function (k) {
+      return '<div class="panel" style="--k:' + k[2] + '"><h3>' + k[1] + "</h3><ul>" + (swot[k[0]] || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
     }).join("") + "</div>";
     if (st.market_signals && st.market_signals.length) {
       var nm = ins.news_map || {};
-      h += '<h3 class="h3">Market signals</h3><ul class="signals">' + st.market_signals.map(function (m) {
+      h += '<h3 class="sub-h">Market signals</h3><div class="signals">' + st.market_signals.map(function (m) {
         var src = (m.refs || []).map(function (r) { var n = nm[r]; return n ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener">' + esc(n.publisher || "Source") + "</a>" : ""; }).filter(Boolean).join(", ");
-        return "<li><div>" + esc(m.signal) + (src ? " (" + src + ")" : "") + '</div><div class="imp">' + esc(m.implication) + "</div></li>";
-      }).join("") + "</ul>";
+        return '<div class="panel"><p>' + esc(m.signal) + '</p><p class="imp">' + esc(m.implication) + "</p>" + (src ? '<p class="src">Source: ' + src + "</p>" : "") + "</div>";
+      }).join("") + "</div>";
     }
-    if (ins.watch_metrics && ins.watch_metrics.length) h += '<h3 class="h3">Metrics to watch</h3><ul>' + ins.watch_metrics.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul>";
+    if (ins.watch_metrics && ins.watch_metrics.length) h += '<h3 class="sub-h">Metrics to watch</h3><ul class="watch">' + ins.watch_metrics.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul>";
     return h;
   }
 
-  function themesBlock(s) {
-    var th = (s.themes || []).filter(function (t) { return t.key !== "other"; }).sort(function (a, b) { return b.recent_share_pct - a.recent_share_pct; }).slice(0, 10);
-    if (!th.length) return "";
-    var max = Math.max.apply(null, th.map(function (t) { return Math.max(t.recent_share_pct, t.prior_share_pct); })) || 1;
-    var rows = th.map(function (t) {
-      var dlt = t.recent_share_pct - t.prior_share_pct;
-      return '<div class="theme"><div class="theme-name">' + esc(t.label) + "<small>" + fix(t.avg_rating, 1) + "★ average, " + t.neg_pct + "% negative</small></div>" +
-        '<div class="track" role="img" aria-label="' + esc(t.label + ": " + t.recent_share_pct + "% of recent reviews, " + t.prior_share_pct + "% earlier") + '">' +
-        '<div class="fill" style="width:' + (100 * t.recent_share_pct / max) + '%"></div><div class="mark" style="left:' + (100 * t.prior_share_pct / max) + '%"></div></div>' +
-        '<div class="theme-num">' + fix(t.recent_share_pct, 0) + "%" + (Math.abs(dlt) >= 1 ? ' <span class="delta shift" title="change in percentage points versus the earlier period">' + (dlt > 0 ? "+" : "−") + Math.abs(dlt).toFixed(0) + " pts</span>" : "") + "</div></div>";
-    }).join("");
-    return '<section class="block"><h2>What reviews are about</h2><p class="sub">Share of recent reviews touching each theme. A review can touch up to three themes. The figure on the right is the recent share and its change in percentage points.</p>' +
-      '<div class="theme-legend"><span><i style="width:14px;height:10px;background:var(--accent);border-radius:2px"></i>Recent period</span><span><i style="width:2px;height:14px;background:var(--ink)"></i>Earlier period</span></div>' +
-      '<div class="themes">' + rows + "</div></section>";
-  }
-
-  function trendBlock(s) {
-    var pts = (s.series && s.series.points) || [];
-    if (pts.length < 2) return "";
-    var W = 1000, H = 280, L = 40, R = 16, T = 16, B = 34;
-    var t0 = d(pts[0].date).getTime(), t1 = d(pts[pts.length - 1].date).getTime();
-    var x = function (p) { return L + (W - L - R) * (t1 === t0 ? 0.5 : (d(p.date).getTime() - t0) / (t1 - t0)); };
-    var y = function (v) { return T + (H - T - B) * (5 - v) / 4; };
-    var maxC = Math.max.apply(null, pts.map(function (p) { return p.count; }));
-    var bw = Math.max(2, Math.min(24, (W - L - R) / pts.length * 0.6));
-    var g = "";
-    [1, 2, 3, 4, 5].forEach(function (v) {
-      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--rule)" stroke-width="1"/>' +
-        '<text x="' + (L - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "★</text>";
-    });
-    pts.forEach(function (p) {
-      var hgt = (H - T - B) * 0.32 * p.count / maxC;
-      g += '<rect x="' + (x(p) - bw / 2) + '" y="' + (H - B - hgt) + '" width="' + bw + '" height="' + hgt + '" fill="var(--accent)" opacity=".16"><title>' + p.count + " reviews</title></rect>";
-    });
-    var path = pts.map(function (p, i) { return (i ? "L" : "M") + x(p).toFixed(1) + " " + y(p.avg).toFixed(1); }).join(" ");
-    g += '<path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
-    pts.forEach(function (p) {
-      g += '<circle cx="' + x(p) + '" cy="' + y(p.avg) + '" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"><title>' + fmtDate(p.date, true) + ": " + p.avg + "★ from " + p.count + " reviews</title></circle>";
-    });
-    [0, Math.floor((pts.length - 1) / 2), pts.length - 1].forEach(function (i, k, arr) {
-      if (k && arr[k] === arr[k - 1]) return;
-      g += '<text x="' + x(pts[i]) + '" y="' + (H - 10) + '" text-anchor="' + (k === 0 ? "start" : k === 2 ? "end" : "middle") + '">' + fmtDate(pts[i].date, true) + "</text>";
-    });
-    var label = "Average rating per " + s.series.granularity + " from " + fmtDate(pts[0].date, true) + " to " + fmtDate(pts[pts.length - 1].date, true);
-    return '<section class="block"><h2>Rating trend</h2><p class="sub">Average star rating per ' + esc(s.series.granularity) + " (line) and review volume (bars). History deepens with every refresh.</p>" +
-      '<div class="chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(label) + '">' + g + "</svg></div></section>";
-  }
-
-  function vocBlock(ins) {
+  function vocHtml(ins) {
     var ev = ins.evidence_map;
     var pains = (ins.pain_points || []).map(function (x) {
-      return '<div class="item"><div class="item-top"><h4>' + esc(x.title) + '</h4><span class="tag ' + esc(x.severity) + '">' + esc(x.severity) + ", " + esc((x.trend || "").toLowerCase()) + "</span></div><p>" + esc(x.insight) + "</p>" + quotes(ev, x.evidence) + "</div>";
+      return '<div class="item"><div class="item-top"><h4>' + esc(x.title) + '</h4><span class="sev ' + esc(x.severity) + '">' + esc(x.severity) + (x.trend ? ", " + esc(x.trend.toLowerCase()) : "") + "</span></div><p>" + esc(x.insight) + "</p>" + quotes(ev, x.evidence) + "</div>";
     }).join("");
-    var good = (ins.delights || []).map(function (x) {
-      return '<div class="item"><h4>' + esc(x.title) + "</h4><p>" + esc(x.insight) + "</p>" + quotes(ev, x.evidence) + "</div>";
-    }).join("");
-    return '<section class="block"><h2>Voice of the customer</h2><p class="sub">The problems and delights behind the numbers, each backed by real reviews.</p>' +
-      '<div class="voc"><div class="voc-col"><h3>Pain points</h3>' + pains + '</div><div class="voc-col"><h3>What customers love</h3>' + good + "</div></div></section>";
+    var good = (ins.delights || []).map(function (x) { return '<div class="item"><h4>' + esc(x.title) + "</h4><p>" + esc(x.insight) + "</p>" + quotes(ev, x.evidence) + "</div>"; }).join("");
+    return '<div class="voc"><div class="voc-col" style="--k:var(--s1)"><h3>Pain points</h3>' + pains + '</div><div class="voc-col" style="--k:var(--s5)"><h3>What customers love</h3>' + good + "</div></div>";
   }
 
-  function coverageBlock(items) {
-    if (!items || !items.length) return "";
-    return '<section class="block"><h2>Recent coverage</h2><p class="sub">Latest news and community discussion, used as market context for the brief.</p><ul class="coverage">' +
-      items.slice(0, 8).map(function (m) {
-        return '<li><time datetime="' + esc(m.date) + '">' + fmtDate(m.date, true) + '</time><div><a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.title) +
-          "</a> <span>" + esc(m.publisher || "") + (m.points ? ", " + m.points + " points" : "") + "</span></div></li>";
-      }).join("") + "</ul></section>";
+  function coverageHtml(items) {
+    var inner = items && items.length ? '<div class="panel"><ul class="coverage">' + items.slice(0, 8).map(function (m) {
+      return '<li><time datetime="' + esc(m.date) + '">' + fmtDate(m.date, true) + '</time><div><a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.title) + '</a><span class="pub">' + esc(m.publisher || "") + (m.points ? ", " + m.points + " points" : "") + "</span></div></li>";
+    }).join("") + "</ul></div>" : '<div class="panel"><p class="hint" style="margin:0">No recent coverage found.</p></div>';
+    return sec("coverage", "Recent coverage", "Latest news and community discussion, used as market context.", inner);
   }
 
-  function wireTabs() {
-    var list = main.querySelector('[role="tablist"]'); if (!list) return;
-    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
-    function select(t) {
-      tabs.forEach(function (b) {
-        var on = b === t;
-        b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
-        document.getElementById(b.getAttribute("aria-controls")).hidden = !on;
+  // Highlight the section in view; links use #slug/section so the router can scroll to them.
+  function wireSpy(slug) {
+    if (spy) spy.disconnect();
+    var links = {};
+    main.querySelectorAll(".subnav a").forEach(function (a) { links[a.getAttribute("data-sec")] = a; });
+    spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === e.target.id); });
+        if (links[e.target.id] && links[e.target.id].scrollIntoView && window.innerWidth < 680) links[e.target.id].parentNode.parentNode.scrollLeft = links[e.target.id].offsetLeft - 12;
       });
-      t.focus();
-    }
-    tabs.forEach(function (t, i) {
-      t.addEventListener("click", function () { select(t); });
-      t.addEventListener("keydown", function (e) {
-        if (e.key === "ArrowRight") select(tabs[(i + 1) % tabs.length]);
-        if (e.key === "ArrowLeft") select(tabs[(i - 1 + tabs.length) % tabs.length]);
-      });
-    });
+    }, { rootMargin: "-30% 0px -60% 0px" });
+    if (links.overview) links.overview.classList.add("on");
+    main.querySelectorAll(".psec").forEach(function (s) { spy.observe(s); });
   }
 
   // ---------- Method ----------
   function method() {
     document.title = "How it works | ProductPulse";
-    main.innerHTML = '<article class="method"><h1>How it works</h1>' +
-      "<p>ProductPulse is a small, fully automated insight pipeline. It runs on a schedule without anyone touching it, and costs a few dollars a month in AI usage.</p>" +
-      "<h2>The pipeline</h2><ol class=\"steps\">" +
-      "<li><b>Collect.</b> Every three days a scheduled GitHub Actions job pulls the most recent US App Store reviews for each product, its current App Store rating and version, competitor ratings, Google News headlines and Hacker News discussions.</li>" +
-      "<li><b>Store.</b> Everything lands in a Supabase Postgres database. Reviews are de-duplicated, so history accumulates run after run.</li>" +
-      "<li><b>Tag.</b> Claude Haiku tags each new review in batches: sentiment, up to three themes from a fixed product-specific taxonomy, any feature request, and any competitor named. A fixed taxonomy keeps counts comparable over time.</li>" +
-      "<li><b>Measure.</b> Plain code computes every statistic: theme shares, recent versus earlier periods, ratings by app version and the trend line. The model never produces a number on its own.</li>" +
-      "<li><b>Analyze.</b> Claude Sonnet receives those statistics, a code-selected sample of real review excerpts and the latest headlines, and writes the brief: an executive summary in Situation, Complication, Resolution form, a RICE-ranked backlog, feature requests framed as jobs to be done, and a strategy view with competitors and SWOT.</li>" +
-      "<li><b>Verify.</b> Every citation is checked against the excerpts the model was shown. Unknown references are dropped, and quotes on the page are pulled from the database, not written by the model.</li>" +
-      "<li><b>Publish.</b> The job exports the results and redeploys this site on GitHub Pages.</li></ol>" +
-      "<h2>Cost control</h2><p>A new brief is only written when there is enough new evidence or the last one is about a week old. A monthly budget guard switches to a cheaper model, then pauses analysis, before spend can run away.</p>" +
-      "<h2>Limitations</h2><ul>" +
-      "<li>App Store reviewers are self-selected and skew toward strong opinions. These briefs describe what vocal customers say, not the whole user base.</li>" +
-      "<li>Apple’s public feed only exposes the most recent reviews per app. For very popular apps that covers days, not months, so their trend lines grow as the history accumulates.</li>" +
-      "<li>Only US English reviews are included. Android reviews are excluded because Google Play has no reliable free source.</li>" +
-      "<li>RICE impact, confidence and effort are model estimates meant to start a team discussion, not replace one.</li></ul>" +
-      "<h2>Stack</h2><p>GitHub Actions, Python, Supabase, the Claude API and a dependency-free static site on GitHub Pages.</p></article>";
+    var steps = [
+      ["Collect", "A scheduled GitHub Actions job pulls recent US App Store reviews, App Store ratings for each product and its competitors, Google News headlines and Hacker News stories."],
+      ["Store", "Everything lands in Supabase Postgres. Reviews are de-duplicated, so history accumulates with every run."],
+      ["Tag", "Claude Haiku tags new reviews in batches: sentiment, up to three themes from a fixed taxonomy, feature requests and competitor mentions."],
+      ["Measure", "Plain code computes every statistic: theme shares, recent versus earlier periods, ratings by version and the trend line."],
+      ["Analyze", "Claude Sonnet turns those statistics, code-selected review excerpts and headlines into a brief: SCR summary, RICE backlog, jobs to be done, competitors and SWOT."],
+      ["Verify", "Every citation is checked against the excerpts the model was shown. Quotes on the page come from the database, never from the model."],
+      ["Publish", "Results are exported as JSON and this static site redeploys on GitHub Pages."],
+      ["Guard costs", "Briefs are rewritten at most every nine days, and a monthly budget cap switches to a cheaper model, then pauses AI calls."]
+    ];
+    main.innerHTML = '<section class="mhero"><div class="wrap"><h1>How ProductPulse works</h1><p>A small, fully automated insight pipeline. It runs on a schedule without anyone touching it and costs under two dollars a month in AI usage.</p></div></section>' +
+      '<div class="wrap"><ol class="flow">' + steps.map(function (s) { return "<li><h3>" + s[0] + "</h3><p>" + s[1] + "</p></li>"; }).join("") + "</ol>" +
+      '<div class="mcols"><div class="panel"><h3>Limitations</h3><ul>' +
+      "<li>App Store reviewers are self-selected and skew toward strong opinions. Briefs describe what vocal customers say, not the whole user base.</li>" +
+      "<li>Apple’s public feed only exposes each app’s most recent reviews. For very popular apps that covers days, so trend lines grow as history accumulates.</li>" +
+      "<li>For high-volume apps, themes come from a tagged sample of the newest reviews to keep costs low.</li>" +
+      "<li>Only US English reviews are included. Google Play has no reliable free source.</li>" +
+      "<li>RICE impact, confidence and effort are model estimates meant to start a discussion, not replace one.</li></ul></div>" +
+      '<div class="panel"><h3>Stack</h3><p>Python pipeline on GitHub Actions, Supabase for storage, the Claude API for tagging and analysis, and a dependency-free static site on GitHub Pages.</p>' +
+      '<div class="stack"><span>GitHub Actions</span><span>Python</span><span>Supabase</span><span>Claude Haiku</span><span>Claude Sonnet</span><span>GitHub Pages</span></div>' +
+      '<p style="margin-top:18px">Built by <a href="' + esc(CFG.linkedin || "#") + '" target="_blank" rel="noopener">' + esc(owner) + "</a>.</p></div></div></div>";
   }
 
+  // ---------- Router ----------
   function route(initial) {
-    var h = location.hash || "";
-    setNav(h === "#method" ? "#method" : h ? "" : "#");
-    if (!h || h === "#") home();
-    else if (h === "#method") method();
-    else product(h.slice(1).replace(/[^a-z0-9-]/gi, ""));
-    if (!initial) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+    var h = location.hash || "", parts = h.slice(1).split("/");
+    setNav(h === "#method" ? "#method" : "#");
+    if (spy && !(parts[0] && document.querySelector('.switcher a[aria-current][href="#' + parts[0] + '"]'))) { spy.disconnect(); spy = null; }
+    if (!parts[0]) { home(); }
+    else if (parts[0] === "method") { method(); }
+    else {
+      var slug = parts[0].replace(/[^a-z0-9-]/gi, ""), target = parts[1];
+      var same = document.querySelector('.switcher a[aria-current][href="#' + slug + '"]');
+      if (same && target) { var el = document.getElementById(target); if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); return; }
+      product(slug);
+      if (target) setTimeout(function () { var el = document.getElementById(target); if (el) el.scrollIntoView(); }, 300);
+    }
+    if (!initial && !(parts[1])) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
   }
   window.addEventListener("hashchange", function () { route(false); });
   route(true);

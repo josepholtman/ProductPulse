@@ -3,30 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ProductPulse: live customer insight briefs</title>
-<meta name="description" content="Automated product briefs built from live App Store reviews and news, analyzed with Claude.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='3' width='2' height='10' fill='%23d2435b'/><rect x='5' y='3' width='2' height='10' fill='%23c9a646'/><rect x='9' y='3' width='2' height='10' fill='%235aa894'/><rect x='13' y='3' width='2' height='10' fill='%231f8a70'/></svg>">
+<title>ProductPulse by Joseph Oltman</title>
+<meta name="description" content="Live product briefs built from App Store reviews and news, analyzed with Claude. A project by Joseph Oltman.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314213d'/><path d='M4 18h6l3-8 5 14 3-6h7' fill='none' stroke='%238c80ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script src="config.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="masthead">
-  <div class="wrap masthead-in">
-    <a class="wordmark" href="#">ProductPulse</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="wordmark" href="#" aria-label="ProductPulse home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M4 18h6l3-8 5 14 3-6h7"/></svg>
+      ProductPulse
+    </a>
     <nav class="topnav" aria-label="Main">
       <a href="#">Briefs</a>
       <a href="#method">How it works</a>
+      <a class="li-btn" data-linkedin target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.5 9.75h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13V21h-4v-4.98c0-1.19-.02-2.72-1.66-2.72-1.66 0-1.91 1.3-1.91 2.63V21h-4z"/></svg>
+        <span data-owner></span>
+      </a>
     </nav>
   </div>
 </header>
-<main id="main" class="wrap" tabindex="-1"></main>
+<main id="main" tabindex="-1"></main>
 <footer class="foot">
   <div class="wrap foot-in">
-    <p>Built by <span data-owner></span>. Data from public Apple App Store reviews, Google News and Hacker News; analysis by Claude. Independent project, not affiliated with or endorsed by any company shown.</p>
+    <p class="foot-who">Designed and built by <a data-linkedin data-owner target="_blank" rel="noopener"></a>.</p>
+    <p>Data from public Apple App Store reviews, Google News and Hacker News. Analysis by Claude. Independent project, not affiliated with or endorsed by any company shown.</p>
   </div>
 </footer>
 <script src="app.js"></script>

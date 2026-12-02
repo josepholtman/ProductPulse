@@ -1,4 +1,5 @@
-// Edit your name here. This is the only line you need to change.
+// Site owner details shown in the header and footer.
 window.PP_CONFIG = {
-  ownerName: "Your Name"
+  ownerName: "Joseph Oltman",
+  linkedin: "https://www.linkedin.com/in/josepholtman/"
 };

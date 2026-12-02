@@ -6,15 +6,22 @@
     "classify_model": "claude-haiku-5-5",
     "synthesis_model": "claude-sonnet-5-5",
     "fallback_model": "claude-haiku-5-5",
-    "monthly_budget_usd": 1.5,
-    "hard_cap_usd": 2.5,
-    "resynthesize_after_days": 6,
+    "monthly_budget_usd": 1.2,
+    "hard_cap_usd": 1.6,
+    "resynthesize_after_days": 9,
     "resynthesize_min_new_reviews": 10,
-    "max_classify_per_run": 3000,
+    "max_classify_per_run": 150,
     "prices_per_mtok": {
-      "claude-haiku-5-5": [0.10, 0.50],
-      "claude-sonnet-5-5": [2.00, 10.00]
-    }
+      "claude-haiku-5-5": [
+        0.1,
+        0.5
+      ],
+      "claude-sonnet-5-5": [
+        2.0,
+        10.0
+      ]
+    },
+    "_budget_notes": "Briefs (Sonnet) are rewritten at most every 9 days. Up to 150 new reviews per product are tagged per run (Haiku). Above monthly_budget_usd briefs use the cheaper model; at hard_cap_usd all AI calls stop until next month."
   },
   "products": [
     {
@@ -40,11 +47,41 @@
         "other": "Other"
       },
       "competitors": [
-        {"name": "Evite", "term": "Evite", "match": ["evite"]},
-        {"name": "Paperless Post", "term": "Paperless Post", "match": ["paperless post"]},
-        {"name": "Apple Invites", "term": "Apple Invites", "match": ["apple invites"]},
-        {"name": "Luma", "term": "Luma events", "match": ["luma"]},
-        {"name": "Eventbrite", "term": "Eventbrite", "match": ["eventbrite"]}
+        {
+          "name": "Evite",
+          "term": "Evite",
+          "match": [
+            "evite"
+          ]
+        },
+        {
+          "name": "Paperless Post",
+          "term": "Paperless Post",
+          "match": [
+            "paperless post"
+          ]
+        },
+        {
+          "name": "Apple Invites",
+          "term": "Apple Invites",
+          "match": [
+            "apple invites"
+          ]
+        },
+        {
+          "name": "Luma",
+          "term": "Luma events",
+          "match": [
+            "luma"
+          ]
+        },
+        {
+          "name": "Eventbrite",
+          "term": "Eventbrite",
+          "match": [
+            "eventbrite"
+          ]
+        }
       ]
     },
     {
@@ -71,10 +108,34 @@
         "other": "Other"
       },
       "competitors": [
-        {"name": "Goodnotes", "term": "Goodnotes", "match": ["goodnotes"]},
-        {"name": "Noteshelf", "term": "Noteshelf", "match": ["noteshelf"]},
-        {"name": "Microsoft OneNote", "term": "Microsoft OneNote", "match": ["onenote"]},
-        {"name": "Nebo", "term": "Nebo notes", "match": ["nebo"]}
+        {
+          "name": "Goodnotes",
+          "term": "Goodnotes",
+          "match": [
+            "goodnotes"
+          ]
+        },
+        {
+          "name": "Noteshelf",
+          "term": "Noteshelf",
+          "match": [
+            "noteshelf"
+          ]
+        },
+        {
+          "name": "Microsoft OneNote",
+          "term": "Microsoft OneNote",
+          "match": [
+            "onenote"
+          ]
+        },
+        {
+          "name": "Nebo",
+          "term": "Nebo notes",
+          "match": [
+            "nebo"
+          ]
+        }
       ]
     },
     {
@@ -101,11 +162,41 @@
         "other": "Other"
       },
       "competitors": [
-        {"name": "Oura", "term": "Oura ring", "match": ["oura"]},
-        {"name": "Garmin Connect", "term": "Garmin Connect", "match": ["garmin connect"]},
-        {"name": "Fitbit", "term": "Fitbit", "match": ["fitbit"]},
-        {"name": "Ultrahuman", "term": "Ultrahuman", "match": ["ultrahuman"]},
-        {"name": "Athlytic", "term": "Athlytic", "match": ["athlytic"]}
+        {
+          "name": "Oura",
+          "term": "Oura ring",
+          "match": [
+            "oura"
+          ]
+        },
+        {
+          "name": "Garmin Connect",
+          "term": "Garmin Connect",
+          "match": [
+            "garmin connect"
+          ]
+        },
+        {
+          "name": "Fitbit",
+          "term": "Fitbit",
+          "match": [
+            "fitbit"
+          ]
+        },
+        {
+          "name": "Ultrahuman",
+          "term": "Ultrahuman",
+          "match": [
+            "ultrahuman"
+          ]
+        },
+        {
+          "name": "Athlytic",
+          "term": "Athlytic",
+          "match": [
+            "athlytic"
+          ]
+        }
       ]
     },
     {
@@ -131,11 +222,41 @@
         "other": "Other"
       },
       "competitors": [
-        {"name": "Babbel", "term": "Babbel", "match": ["babbel"]},
-        {"name": "Busuu", "term": "Busuu", "match": ["busuu"]},
-        {"name": "Memrise", "term": "Memrise", "match": ["memrise"]},
-        {"name": "Speak", "term": "Speak language learning", "match": ["speak"]},
-        {"name": "Rosetta Stone", "term": "Rosetta Stone", "match": ["rosetta stone"]}
+        {
+          "name": "Babbel",
+          "term": "Babbel",
+          "match": [
+            "babbel"
+          ]
+        },
+        {
+          "name": "Busuu",
+          "term": "Busuu",
+          "match": [
+            "busuu"
+          ]
+        },
+        {
+          "name": "Memrise",
+          "term": "Memrise",
+          "match": [
+            "memrise"
+          ]
+        },
+        {
+          "name": "Speak",
+          "term": "Speak language learning",
+          "match": [
+            "speak"
+          ]
+        },
+        {
+          "name": "Rosetta Stone",
+          "term": "Rosetta Stone",
+          "match": [
+            "rosetta stone"
+          ]
+        }
       ]
     },
     {
@@ -161,10 +282,34 @@
         "other": "Other"
       },
       "competitors": [
-        {"name": "X", "term": "X twitter", "exact": ["x"]},
-        {"name": "Bluesky", "term": "Bluesky Social", "match": ["bluesky"]},
-        {"name": "Reddit", "term": "Reddit", "match": ["reddit"]},
-        {"name": "Mastodon", "term": "Mastodon social", "match": ["mastodon"]}
+        {
+          "name": "X",
+          "term": "X twitter",
+          "exact": [
+            "x"
+          ]
+        },
+        {
+          "name": "Bluesky",
+          "term": "Bluesky Social",
+          "match": [
+            "bluesky"
+          ]
+        },
+        {
+          "name": "Reddit",
+          "term": "Reddit",
+          "match": [
+            "reddit"
+          ]
+        },
+        {
+          "name": "Mastodon",
+          "term": "Mastodon social",
+          "match": [
+            "mastodon"
+          ]
+        }
       ]
     }
   ]

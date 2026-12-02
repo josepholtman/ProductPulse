@@ -92,8 +92,8 @@ def ingest(db, p):
 # ---------------- Tagging ----------------
 
 def classify(db, claude, p, budget_left):
-    rows = db.select("pp_reviews", {"product_slug": f"eq.{p['slug']}", "classified_at": "is.null",
-                                    "order": "review_date.desc"})[: SET["max_classify_per_run"]]
+    rows = db._req("GET", "pp_reviews", params={"product_slug": f"eq.{p['slug']}", "classified_at": "is.null",
+                                                "order": "review_date.desc", "limit": SET["max_classify_per_run"]}) or []
     if not rows:
         return
     model = SET["classify_model"]
@@ -231,7 +231,7 @@ def maybe_synthesize(db, claude, p, budget, mtd):
     comps = latest_competitors(db, slug)
     ments = db._req("GET", "pp_mentions", params={"product_slug": f"eq.{slug}", "order": "published_at.desc.nullslast", "limit": 18}) or []
     mentions = {f"N{i + 1}": m for i, m in enumerate(ments)}
-    evidence = st.pick_evidence(p, reviews, s)
+    evidence = st.pick_evidence(p, reviews, s, limit=36)
     prompt = build_prompt(p, s, evidence, snap, comps, mentions, prev)
     payload, usage, cost = ai.synthesize(claude, model, p, prompt)
     payload = postprocess(payload, evidence, mentions)

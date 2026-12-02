@@ -87,3 +87,12 @@ alter table pp_competitor_snapshots enable row level security;
 alter table pp_mentions             enable row level security;
 alter table pp_insights             enable row level security;
 alter table pp_runs                 enable row level security;
+
+-- Newer Supabase projects need explicit grants for the server key.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on
+  pp_reviews, pp_app_snapshots, pp_competitor_snapshots, pp_mentions, pp_insights, pp_runs
+to service_role;
+grant usage, select on sequence
+  pp_app_snapshots_id_seq, pp_competitor_snapshots_id_seq, pp_insights_id_seq, pp_runs_id_seq
+to service_role;
