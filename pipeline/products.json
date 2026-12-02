@@ -1,0 +1,171 @@
+{
+  "settings": {
+    "country": "us",
+    "review_pages": 10,
+    "stats_window_days": 180,
+    "classify_model": "claude-haiku-5-5",
+    "synthesis_model": "claude-sonnet-5-5",
+    "fallback_model": "claude-haiku-5-5",
+    "monthly_budget_usd": 1.5,
+    "hard_cap_usd": 2.5,
+    "resynthesize_after_days": 6,
+    "resynthesize_min_new_reviews": 10,
+    "max_classify_per_run": 3000,
+    "prices_per_mtok": {
+      "claude-haiku-5-5": [0.10, 0.50],
+      "claude-sonnet-5-5": [2.00, 10.00]
+    }
+  },
+  "products": [
+    {
+      "slug": "partiful",
+      "name": "Partiful",
+      "company": "Partiful Co.",
+      "kind": "Venture-backed startup",
+      "category": "Social events",
+      "app_store_id": "1662982304",
+      "news_query": "Partiful",
+      "hn_query": "Partiful",
+      "themes": {
+        "invites_rsvp": "Invites & RSVPs",
+        "guest_messaging": "Text blasts & guest messaging",
+        "page_design": "Event page design",
+        "photos": "Photos & memories",
+        "notifications": "Notifications",
+        "privacy_contacts": "Privacy & contacts",
+        "discovery": "Explore & public events",
+        "tickets_payments": "Tickets & payments",
+        "account_login": "Account & login",
+        "reliability": "Bugs & performance",
+        "other": "Other"
+      },
+      "competitors": [
+        {"name": "Evite", "term": "Evite", "match": ["evite"]},
+        {"name": "Paperless Post", "term": "Paperless Post", "match": ["paperless post"]},
+        {"name": "Apple Invites", "term": "Apple Invites", "match": ["apple invites"]},
+        {"name": "Luma", "term": "Luma events", "match": ["luma"]},
+        {"name": "Eventbrite", "term": "Eventbrite", "match": ["eventbrite"]}
+      ]
+    },
+    {
+      "slug": "notability",
+      "name": "Notability",
+      "company": "Ginger Labs",
+      "kind": "Single flagship product",
+      "category": "Note-taking & study",
+      "app_store_id": "360593530",
+      "news_query": "\"Notability\" app",
+      "hn_query": "Notability",
+      "themes": {
+        "handwriting": "Handwriting & pen feel",
+        "audio_transcription": "Audio recording & transcription",
+        "sync_backup": "Sync & backup",
+        "data_loss": "Lost notes & data loss",
+        "pricing_subscription": "Pricing & subscription",
+        "organization_search": "Organization & search",
+        "pdf_annotation": "PDF annotation",
+        "ai_study_tools": "AI & study tools",
+        "export_sharing": "Export & sharing",
+        "ui_changes": "Design & UI changes",
+        "reliability": "Bugs & performance",
+        "other": "Other"
+      },
+      "competitors": [
+        {"name": "Goodnotes", "term": "Goodnotes", "match": ["goodnotes"]},
+        {"name": "Noteshelf", "term": "Noteshelf", "match": ["noteshelf"]},
+        {"name": "Microsoft OneNote", "term": "Microsoft OneNote", "match": ["onenote"]},
+        {"name": "Nebo", "term": "Nebo notes", "match": ["nebo"]}
+      ]
+    },
+    {
+      "slug": "whoop",
+      "name": "WHOOP",
+      "company": "WHOOP, Inc.",
+      "kind": "Hardware + subscription",
+      "category": "Health wearables",
+      "app_store_id": "933944389",
+      "news_query": "WHOOP wearable",
+      "hn_query": "Whoop",
+      "themes": {
+        "tracking_accuracy": "Tracking accuracy",
+        "sleep_recovery": "Sleep & recovery insights",
+        "health_features": "Health monitoring features",
+        "ai_coach": "AI coach",
+        "app_ux": "App design & usability",
+        "hardware_battery": "Band, battery & charging",
+        "connectivity": "Bluetooth & syncing",
+        "subscription_pricing": "Membership & pricing",
+        "integrations": "Apple Health & integrations",
+        "support": "Customer support",
+        "reliability": "Bugs & performance",
+        "other": "Other"
+      },
+      "competitors": [
+        {"name": "Oura", "term": "Oura ring", "match": ["oura"]},
+        {"name": "Garmin Connect", "term": "Garmin Connect", "match": ["garmin connect"]},
+        {"name": "Fitbit", "term": "Fitbit", "match": ["fitbit"]},
+        {"name": "Ultrahuman", "term": "Ultrahuman", "match": ["ultrahuman"]},
+        {"name": "Athlytic", "term": "Athlytic", "match": ["athlytic"]}
+      ]
+    },
+    {
+      "slug": "duolingo",
+      "name": "Duolingo",
+      "company": "Duolingo, Inc. (NASDAQ: DUOL)",
+      "kind": "Public company at scale",
+      "category": "Consumer education",
+      "app_store_id": "570060128",
+      "news_query": "Duolingo",
+      "hn_query": "Duolingo",
+      "themes": {
+        "learning_quality": "Learning effectiveness",
+        "energy_hearts": "Energy & hearts limits",
+        "monetization_ads": "Ads, Super & Max pricing",
+        "gamification": "Streaks, leagues & XP",
+        "ai_features": "AI features & AI content",
+        "course_changes": "Course & path changes",
+        "speech_listening": "Speaking & listening exercises",
+        "subjects_breadth": "Languages & subjects offered",
+        "notifications": "Notifications",
+        "reliability": "Bugs & performance",
+        "other": "Other"
+      },
+      "competitors": [
+        {"name": "Babbel", "term": "Babbel", "match": ["babbel"]},
+        {"name": "Busuu", "term": "Busuu", "match": ["busuu"]},
+        {"name": "Memrise", "term": "Memrise", "match": ["memrise"]},
+        {"name": "Speak", "term": "Speak language learning", "match": ["speak"]},
+        {"name": "Rosetta Stone", "term": "Rosetta Stone", "match": ["rosetta stone"]}
+      ]
+    },
+    {
+      "slug": "threads",
+      "name": "Threads",
+      "company": "Meta Platforms",
+      "kind": "New product inside a big company",
+      "category": "Social media",
+      "app_store_id": "6446901002",
+      "news_query": "Meta Threads app",
+      "hn_query": "Threads Meta",
+      "themes": {
+        "feed_algorithm": "Feed & recommendations",
+        "moderation": "Moderation & account bans",
+        "spam_bots": "Spam & bots",
+        "missing_features": "Missing features",
+        "instagram_link": "Instagram linking",
+        "search_discovery": "Search & discovery",
+        "communities": "Communities & topics",
+        "ads": "Ads",
+        "privacy_data": "Privacy & data",
+        "reliability": "Bugs & performance",
+        "other": "Other"
+      },
+      "competitors": [
+        {"name": "X", "term": "X twitter", "exact": ["x"]},
+        {"name": "Bluesky", "term": "Bluesky Social", "match": ["bluesky"]},
+        {"name": "Reddit", "term": "Reddit", "match": ["reddit"]},
+        {"name": "Mastodon", "term": "Mastodon social", "match": ["mastodon"]}
+      ]
+    }
+  ]
+}
