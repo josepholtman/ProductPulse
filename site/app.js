@@ -85,7 +85,7 @@
     var dir = document.getElementById("side-dir");
     if (!dir) return;
     dir.innerHTML = products.map(function (p) {
-      return '<a href="#' + esc(p.slug) + '" data-slug="' + esc(p.slug) + '">' + ring((p.barcode || []).slice(-60), 30) + '<span class="sd-name">' + esc(p.name) + '<small>' + esc(p.kind) + '</small></span><span class="sd-rate num">' + fix(p.app_store_rating) + "</span></a>";
+      return '<a href="#' + esc(p.slug) + '" data-slug="' + esc(p.slug) + '" title="' + esc(p.name) + '">' + ring((p.barcode || []).slice(-60), 30) + '<span class="sd-name">' + esc(p.name) + '<small>' + esc(p.kind) + '</small></span><span class="sd-rate num">' + fix(p.app_store_rating) + "</span></a>";
     }).join("");
     markDir(currentSlug);
   }
@@ -199,7 +199,7 @@
     var W = 1136, H = 150, gap = 28, top = 10, bot = 28;
     var segW = (W - gap * (segs.length - 1)) / segs.length;
     var y = function (v) { return top + (H - top - bot) * (5 - v) / 4; };
-    var g = '<defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#9d8cff"/><stop offset="1" stop-color="#8fd3ff"/></linearGradient></defs>';
+    var g = '<defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#8e6be8"/><stop offset="1" stop-color="#3e63dd"/></linearGradient></defs>';
     g += '<line class="base" x1="0" x2="' + W + '" y1="' + y(3) + '" y2="' + y(3) + '"/>';
     segs.forEach(function (p, k) {
       var pts = movingAvg(p.barcode, 9), x0 = k * (segW + gap);
@@ -232,8 +232,8 @@
       main.innerHTML =
         '<section class="hero"><div class="wrap">' +
         '<div class="eyebrow-line rise"><span class="live"></span>Live, refreshed ' + fmtDate(idx.generated_at, true) + "</div>" +
-        '<h1 class="rise" style="--d:.08s">Customer signal, turned into product strategy</h1>' +
-        '<p class="hero-lede rise" style="--d:.18s">Every few days ProductPulse collects fresh App Store reviews and news for five products, tags every review, and has Claude write the brief a product team would act on: what is breaking, what people want, and what to build next.</p>' +
+        '<h1 class="rise" style="--d:.08s">What customers are saying, and what to build next</h1>' +
+        '<p class="hero-lede rise" style="--d:.18s">Every few days, ProductPulse reads the newest App Store reviews and news for five well-known products, then turns them into a clear, friendly brief: what people love, what frustrates them, and what the team could do about it.</p>' +
         '<div class="hero-actions rise" style="--d:.28s"><button type="button" class="glass primary" data-scroll="briefs">Explore the briefs</button><a class="glass" href="#method">How it works</a></div>' +
         pulse(P) +
         '<div class="panel lit hero-stats rise" style="--d:.6s;padding:0"><div><b class="num">' + counter(total) + '</b><span>Reviews analyzed</span></div><div><b class="num">' + counter(P.length) + "</b><span>Products tracked</span></div>" +
@@ -255,7 +255,12 @@
   }
 
   // ---------- Product ----------
-  var SECTIONS = [["summary", "Summary"], ["evidence", "Evidence"], ["problems", "Problems"], ["reviews", "Reviews"], ["recommendations", "Recommendations"], ["strategy", "Strategy"], ["coverage", "Coverage"]];
+  var SECTIONS = [["summary", "At a glance"], ["evidence", "By the numbers"], ["problems", "Highs and lows"], ["reviews", "Read reviews"], ["recommendations", "What to do next"], ["strategy", "Market view"], ["coverage", "In the news"]];
+
+  // Small "What's this?" explainers for product-management jargon.
+  function explain(label, text) {
+    return '<details class="explain"><summary>' + esc(label) + "</summary><p>" + esc(text) + "</p></details>";
+  }
 
   function product(slug) {
     Promise.all([load("data/" + slug + ".json"), load("data/index.json").catch(function () { return { products: [] }; })])
@@ -297,7 +302,7 @@
     currentSlug = p.slug; markDir(p.slug); setSections(p.slug, visible);
     h += '<div class="wrap">';
 
-    if (ins) h += sec("summary", "Summary", "The three things to know, how the evidence leads to a decision, and the executive brief.", summaryHtml(ins, s));
+    if (ins) h += sec("summary", "At a glance", "The three things worth knowing, and how the evidence leads to a decision.", summaryHtml(ins, s));
 
     // Evidence
     var ov = '<div class="kpis">' +
@@ -309,15 +314,15 @@
     ov += bigTrend(s) + '<div class="chart-pair">' + distChart(s) + donut(s) + "</div>" + themeDiverging(s) + releaseChart(s);
     if (s.barcode && s.barcode.length) ov += '<div class="panel lit strip"><h3>Every recent review at a glance</h3><p class="hint">One stripe per review, oldest on the left.</p>' + barcode(s.barcode, true) +
       '<div class="strip-cap"><span>Oldest of the last ' + s.barcode.length + "</span>" + legend + "<span>Newest</span></div></div>";
-    h += sec("evidence", "Evidence", "What the data says before any interpretation: volume, ratings, themes and releases.", ov);
+    h += sec("evidence", "By the numbers", "The raw picture before any opinions: how many reviews, how people rate the app, and what they talk about.", ov);
 
     if (ins) {
-      h += sec("problems", "Problems and opportunities", "What hurts, what customers love, and what they are asking for. Each item shows its measured share of reviews and trend.", problemsHtml(ins));
-      h += sec("reviews", "Reviews", "Read what customers actually wrote. Filter by stars or theme, sort, or search. Quotes are verbatim; reviewer names are never shown.", reviewsHtml(data));
-      h += sec("recommendations", "Recommendations", "What to build next, ranked by RICE, with a hypothesis and a cheap test for each.", recsHtml(ins));
-      h += sec("strategy", "Strategy", "Where the product stands against its competitive set and the market.", strategyHtml(ins, data));
+      h += sec("problems", "Highs and lows", "What frustrates customers, what they love, and what they keep asking for. Each card shows how often it comes up.", problemsHtml(ins));
+      h += sec("reviews", "Read the reviews", "Hear it straight from customers. Filter by stars or topic, or search for a word. Reviews are shown word for word, without names.", reviewsHtml(data));
+      h += sec("recommendations", "What to do next", "Suggested improvements, ordered by likely payoff, each with a simple way to test it first.", recsHtml(ins));
+      h += sec("strategy", "Market view", "How the product compares with alternatives, and what is happening around it.", strategyHtml(ins, data));
     } else {
-      h += sec("reviews", "Reviews", "Read what customers actually wrote.", reviewsHtml(data));
+      h += sec("reviews", "Read the reviews", "Hear it straight from customers.", reviewsHtml(data));
       h += sec("summary", "The brief is being prepared", "Reviews are collected. The first AI brief is written on the next scheduled run.", "");
     }
     h += coverageHtml(data.coverage);
@@ -343,7 +348,7 @@
     var y = function (v) { return T + (H - T - B) * (5 - v) / 4; };
     var maxC = Math.max.apply(null, pts.map(function (p) { return p.count; }));
     var bw = Math.max(3, Math.min(26, (W - L - R) / pts.length * 0.6));
-    var g = '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".3"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></linearGradient></defs>';
+    var g = '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e63dd" stop-opacity=".18"/><stop offset="1" stop-color="#3e63dd" stop-opacity="0"/></linearGradient></defs>';
     [1, 2, 3, 4, 5].forEach(function (v) { g += '<line class="grid-l" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 12) + '" y="' + (y(v) + 5) + '" text-anchor="end">' + v + "★</text>"; });
     pts.forEach(function (p, i) { var hh = (H - T - B) * 0.32 * p.count / maxC; g += '<rect class="vol grow" x="' + (X[i] - bw / 2) + '" y="' + (H - B - hh) + '" width="' + bw + '" height="' + hh + '" style="--i:' + i + '"/>'; });
     var line = pts.map(function (p, i) { return (i ? "L" : "M") + X[i].toFixed(1) + " " + y(p.avg).toFixed(1); }).join(" ");
@@ -495,7 +500,7 @@
     [1, 2, 3, 4, 5].forEach(function (v) { g += '<line class="grid-l" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "★</text>"; });
     pts.forEach(function (p, i) { var hh = (H - T - B) * 0.3 * p.count / maxC; g += '<rect class="vol" x="' + (X[i] - bw / 2) + '" y="' + (H - B - hh) + '" width="' + bw + '" height="' + hh + '" rx="2"/>'; });
     var line = pts.map(function (p, i) { return (i ? "L" : "M") + X[i].toFixed(1) + " " + y(p.avg).toFixed(1); }).join(" ");
-    g += '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".28"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></linearGradient></defs><path class="area" d="' + line + " L" + X[X.length - 1].toFixed(1) + " " + (H - B) + " L" + X[0].toFixed(1) + " " + (H - B) + ' Z"/><path class="line" pathLength="1" d="' + line + '"/>';
+    g += '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e63dd" stop-opacity=".18"/><stop offset="1" stop-color="#3e63dd" stop-opacity="0"/></linearGradient></defs><path class="area" d="' + line + " L" + X[X.length - 1].toFixed(1) + " " + (H - B) + " L" + X[0].toFixed(1) + " " + (H - B) + ' Z"/><path class="line" pathLength="1" d="' + line + '"/>';
     g += '<line class="cross" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '"/><circle class="hot" r="5" cx="0" cy="0"/>';
     [0, pts.length - 1].forEach(function (i, k) { g += '<text x="' + X[i] + '" y="' + (H - 8) + '" text-anchor="' + (k ? "end" : "start") + '">' + fmtDate(pts[i].date, true) + "</text>"; });
     var data = pts.map(function (p, i) { return [X[i], y(p.avg), p.date, p.avg, p.count]; });
@@ -554,8 +559,8 @@
     if (ins.takeaways && ins.takeaways.length) {
       h += '<ol class="takeaways">' + ins.takeaways.map(function (t) { return "<li><p>" + esc(t) + "</p></li>"; }).join("") + "</ol>";
     }
-    h += '<h3 class="sub-h">From signal to decision</h3>' + flowChain(s, ins);
-    h += '<h3 class="sub-h">Executive brief</h3>' + briefHtml(ins);
+    h += '<h3 class="sub-h">From reviews to a decision</h3>' + flowChain(s, ins);
+    h += '<h3 class="sub-h">The short version' + explain("What’s this?", "Written like a consulting summary: the situation today, the complication that makes it urgent, and the recommended resolution.") + "</h3>" + briefHtml(ins);
     var sm = ins.sample;
     if (sm) h += '<p class="period">Based on ' + num(sm.reviews) + " US App Store reviews (" + num(sm.tagged) + " tagged) from " + fmtDate(sm.from, true) + " to " + fmtDate(sm.to, true) + ". Recent period: " + esc(sm.period || "") + ".</p>";
     return h;
@@ -581,14 +586,14 @@
       return '<article class="item"><div class="item-top"><h4>' + esc(x.title) + '</h4><span class="sev ' + esc(x.severity) + '">' + esc(x.severity) + " severity" + trend + "</span></div>" +
         statLine(x.stats) + "<p>" + esc(x.insight) + "</p>" + (x.root_cause ? '<p class="cause"><b>Likely cause</b> ' + esc(x.root_cause) + "</p>" : "") + quotes(ev, x.evidence) + "</article>";
     }).join("");
-    h += '<h3 class="sub-h">Pain points</h3><div class="stack-list">' + pains + "</div>";
+    h += '<h3 class="sub-h">What frustrates customers</h3><div class="stack-list">' + pains + "</div>";
     var good = (ins.delights || []).map(function (x) {
       return '<article class="item"><h4>' + esc(x.title) + "</h4>" + statLine(x.stats) + "<p>" + esc(x.insight) + "</p>" + quotes(ev, x.evidence) + "</article>";
     }).join("");
     if (good) h += '<h3 class="sub-h">What customers love</h3><div class="pair">' + good + "</div>";
     var reqs = ins.request_clusters || (ins.feature_requests || []).map(function (f) { return { title: f.title, jtbd: f.jtbd, demandText: f.demand, evidence: f.evidence }; });
     if (reqs.length) {
-      h += '<h3 class="sub-h">What customers are asking for</h3><div class="pair">' + reqs.map(function (c) {
+      h += '<h3 class="sub-h">What customers are asking for' + explain("What’s a job to be done?", "Each request is rewritten as the goal behind it: when [situation], I want to [action], so I can [outcome]. It keeps the focus on the need, not a specific feature.") + '</h3><div class="pair">' + reqs.map(function (c) {
         var dem = c.demand != null ? '<span class="demand-n"><b class="num">' + c.demand + "</b> " + (c.demand === 1 ? "review asks" : "reviews ask") + "</span>" : "";
         return '<article class="item req"><div class="item-top"><h4>' + esc(c.title) + "</h4>" + dem + "</div>" + statLine(c.stats) + '<p class="job">' + esc(c.jtbd) + "</p>" +
           (c.examples && c.examples.length ? '<ul class="asks">' + c.examples.map(function (e) { return "<li>“" + esc(e) + "”</li>"; }).join("") + "</ul>" : "") +
@@ -600,7 +605,7 @@
 
   function recsHtml(ins) {
     var ev = ins.evidence_map;
-    var h = '<p class="rice-note">Ranked by RICE: reach × impact × confidence ÷ effort. Reach is measured from the share of reviews in each problem’s theme; impact, confidence and effort are model estimates meant to start a team discussion.</p>';
+    var h = '<p class="rice-note">Ordered by a RICE score ' + explain("How is this scored?", "RICE = reach × impact × confidence ÷ effort. Reach is how many reviews mention the problem (measured from the data). Impact, confidence and effort are estimates meant to start a team conversation, not settle it.") + "</p>";
     h += matrix(ins.recommendations);
     h += (ins.recommendations || []).map(function (r, i) {
       var reachNote = r.reach_source === "estimated" ? " (est.)" : "";
@@ -618,7 +623,7 @@
     var oq = ins.open_questions || [], wm = ins.watch_metrics || [];
     if (oq.length || wm.length) {
       h += '<div class="pair next-steps">';
-      if (oq.length) h += '<div class="panel lit"><h3>Open questions for research</h3><ul class="qlist">' + oq.map(function (q) { return "<li>" + esc(q) + "</li>"; }).join("") + "</ul></div>";
+      if (oq.length) h += '<div class="panel lit"><h3>Questions to ask customers next</h3><ul class="qlist">' + oq.map(function (q) { return "<li>" + esc(q) + "</li>"; }).join("") + "</ul></div>";
       if (wm.length) h += '<div class="panel lit"><h3>Metrics to watch</h3><ul class="qlist">' + wm.map(function (q) { return "<li>" + esc(q) + "</li>"; }).join("") + "</ul></div>";
       h += "</div>";
     }
@@ -704,7 +709,7 @@
     var inner = items && items.length ? '<div class="panel"><ul class="coverage">' + items.slice(0, 8).map(function (m) {
       return '<li><time datetime="' + esc(m.date) + '">' + fmtDate(m.date, true) + '</time><div><a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.title) + '</a><span class="pub">' + esc(m.publisher || "") + (m.points ? ", " + m.points + " points" : "") + "</span></div></li>";
     }).join("") + "</ul></div>" : '<div class="panel"><p class="hint" style="margin:0">No recent coverage found.</p></div>';
-    return sec("coverage", "Recent coverage", "Latest news and community discussion, used as market context.", inner);
+    return sec("coverage", "In the news", "Recent articles and discussions about the product.", inner);
   }
 
   // Highlight the section in view; links use #slug/section so the router can scroll to them.
@@ -723,6 +728,7 @@
         if (links[e.target.id]) mark(links[e.target.id]);
       });
     }, { rootMargin: "-30% 0px -60% 0px" });
+    wireSpy.refresh = function () { var a = document.querySelector("#side-sec a.on"); if (a) mark(a); };
     var first = links.summary || links.evidence;
     if (first) mark(first);
     if (wireSpy.onScroll) window.removeEventListener("scroll", wireSpy.onScroll);
@@ -798,6 +804,21 @@
   }
   window.addEventListener("hashchange", function () { route(false); });
   load("data/index.json").then(function (idx) { buildDirectory(idx.products); }).catch(function () {});
+  // Sidebar starts collapsed; remember if the visitor expands it.
+  var sideToggle = document.querySelector(".side-toggle");
+  function setSide(open) {
+    document.body.classList.toggle("side-collapsed", !open);
+    if (sideToggle) { sideToggle.setAttribute("aria-expanded", open); sideToggle.title = open ? "Collapse menu" : "Expand menu"; }
+    document.querySelectorAll(".side-nav a, .li-btn").forEach(function (a) { if (open) a.removeAttribute("title"); else a.title = a.getAttribute("data-tip") || ""; });
+    if (open && wireSpy.refresh) setTimeout(wireSpy.refresh, 380);
+  }
+  var pref = null; try { pref = localStorage.getItem("pp-side"); } catch (e) {}
+  setSide(pref === "open");
+  if (sideToggle) sideToggle.addEventListener("click", function () {
+    var open = document.body.classList.contains("side-collapsed");
+    setSide(open);
+    try { localStorage.setItem("pp-side", open ? "open" : "closed"); } catch (e) {}
+  });
   var menuBtn = document.querySelector(".menu-btn");
   if (menuBtn) menuBtn.addEventListener("click", function () {
     var open = document.body.classList.toggle("side-open");

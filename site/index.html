@@ -3,18 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <title>ProductPulse by Joseph Oltman</title>
 <meta name="description" content="Live product briefs built from App Store reviews and news, analyzed with Claude. A project by Joseph Oltman.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1' y='1' width='30' height='30' rx='7' fill='%230e131c' stroke='%238fd3ff' stroke-width='1.5'/><path d='M4 18h5l2.5-7 3 12 2-5h1.5' fill='none' stroke='%23e9edf4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><rect x='20' y='15' width='2' height='6' fill='%238fd3ff'/><rect x='23' y='12' width='2' height='9' fill='%238fd3ff'/><rect x='26' y='8' width='2' height='13' fill='%239d8cff'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1' y='1' width='30' height='30' rx='7' fill='%23ffffff' stroke='%233e63dd' stroke-width='1.5'/><path d='M4 18h5l2.5-7 3 12 2-5h1.5' fill='none' stroke='%231f2430' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><rect x='20' y='15' width='2' height='6' fill='%233e63dd'/><rect x='23' y='12' width='2' height='9' fill='%233e63dd'/><rect x='26' y='8' width='2' height='13' fill='%238e6be8'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8">
-<script src="config.js?v=8"></script>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,500,100;0,9..144,600,100;1,9..144,400,100&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=9">
+<script src="config.js?v=9"></script>
 </head>
-<body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<body class="side-collapsed">
 <a class="skip" href="#main">Skip to content</a>
 <div class="progress" aria-hidden="true"><i></i></div>
 <header class="mbar">
@@ -22,37 +21,42 @@
   <button type="button" class="glass menu-btn" aria-expanded="false" aria-controls="side">Menu</button>
 </header>
 <aside class="side" id="side" aria-label="Site navigation">
-  <a class="brand" href="#" aria-label="ProductPulse home">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#9d8cff"/></linearGradient></defs>
-      <g id="logo-mark">
-        <rect class="logo-box" x="1" y="1" width="30" height="30" rx="7"/>
-        <path class="logo-pulse" d="M4 18h5l2.5-7 3 12 2-5h1.5" pathLength="1"/>
-        <rect class="logo-bar" x="20" y="15" width="2" height="6"/>
-        <rect class="logo-bar" x="23" y="12" width="2" height="9"/>
-        <rect class="logo-bar" x="26" y="8" width="2" height="13"/>
-      </g>
-    </svg>
-    <span>ProductPulse</span>
-  </a>
+  <div class="side-top">
+    <a class="brand" href="#" aria-label="ProductPulse home">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3e63dd"/><stop offset="1" stop-color="#8e6be8"/></linearGradient></defs>
+        <g id="logo-mark">
+          <rect class="logo-box" x="1" y="1" width="30" height="30" rx="8"/>
+          <path class="logo-pulse" d="M4 18h5l2.5-7 3 12 2-5h1.5" pathLength="1"/>
+          <rect class="logo-bar" x="20" y="15" width="2" height="6" rx="1"/>
+          <rect class="logo-bar" x="23" y="12" width="2" height="9" rx="1"/>
+          <rect class="logo-bar" x="26" y="8" width="2" height="13" rx="1"/>
+        </g>
+      </svg>
+      <span class="side-text">ProductPulse</span>
+    </a>
+    <button type="button" class="side-toggle" aria-expanded="false" aria-controls="side" title="Expand menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      <span class="sr">Toggle menu</span>
+    </button>
+  </div>
   <nav class="side-nav" aria-label="Main">
-    <a href="#">Overview</a>
-    <a href="#method">How it works</a>
+    <a href="#" data-tip="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="side-text">Home</span></a>
+    <a href="#method" data-tip="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg><span class="side-text">How it works</span></a>
   </nav>
   <div class="side-group">
-    <div class="side-label">Briefs</div>
+    <div class="side-label side-text">Product briefs</div>
     <nav class="side-dir" id="side-dir" aria-label="Product briefs"></nav>
   </div>
   <div class="side-group side-secs" id="side-sec-wrap" hidden>
-    <div class="side-label">On this page</div>
+    <div class="side-label side-text">On this page</div>
     <nav id="side-sec" aria-label="Sections"></nav>
   </div>
   <div class="side-foot">
-    <a class="glass li-btn" data-linkedin target="_blank" rel="noopener">
+    <a class="li-btn" data-linkedin data-tip="LinkedIn" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.5 9.75h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13V21h-4v-4.98c0-1.19-.02-2.72-1.66-2.72-1.66 0-1.91 1.3-1.91 2.63V21h-4z"/></svg>
-      <span data-owner></span>
+      <span class="side-text" data-owner></span>
     </a>
-    <p>Refreshed every 3 days</p>
   </div>
 </aside>
 <div class="content"><main id="main" tabindex="-1"></main>
@@ -62,6 +66,6 @@
     <p>Data from public Apple App Store reviews, Google News and Hacker News. Analysis by Claude. Independent project, not affiliated with or endorsed by any company shown.</p>
   </div>
 </footer></div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
