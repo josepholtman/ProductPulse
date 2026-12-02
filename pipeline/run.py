@@ -212,8 +212,8 @@ def maybe_synthesize(db, claude, p, budget, mtd):
     slug = p["slug"]
     reviews = load_reviews(db, slug)
     s = st.compute(p, reviews)
-    if s["total_reviews"] < 15:
-        log(f"{slug}: only {s['total_reviews']} reviews, skipping analysis")
+    if s["total_reviews"] < 15 or s.get("classified", 0) < 15:
+        log(f"{slug}: {s['total_reviews']} reviews, {s.get('classified', 0)} tagged; too few to analyze, skipping")
         return
     prev = (latest(db, "pp_insights", slug, order="created_at.desc") or [None])[0]
     if prev:
