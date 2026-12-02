@@ -235,6 +235,7 @@
         '<h1 class="rise" style="--d:.08s">What customers are saying, and what to build next</h1>' +
         '<p class="hero-lede rise" style="--d:.18s">Every few days, ProductPulse reads the newest App Store reviews and news for five well-known products, then turns them into a clear, friendly brief: what people love, what frustrates them, and what the team could do about it.</p>' +
         '<div class="hero-actions rise" style="--d:.28s"><button type="button" class="glass primary" data-scroll="briefs">Explore the briefs</button><a class="glass" href="#method">How it works</a></div>' +
+        '<p class="notice rise" style="--d:.34s" role="note"><b>Independent learning project.</b> ProductPulse is a personal portfolio project built to practice product analysis. It is not professional advice or a recommendation, and it is not affiliated with or endorsed by any company shown.</p>' +
         pulse(P) +
         '<div class="panel lit hero-stats rise" style="--d:.6s;padding:0"><div><b class="num">' + counter(total) + '</b><span>Reviews analyzed</span></div><div><b class="num">' + counter(P.length) + "</b><span>Products tracked</span></div>" +
         '<div><b class="num">' + counter(briefs) + '</b><span>AI briefs live</span></div><div><b class="num">3 days</b><span>Refresh cycle</span></div></div>' +
@@ -293,6 +294,7 @@
       '<div class="ptitle rise" style="--d:.05s"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + '.</div></div><div class="pring">' + ring((s.barcode || []).slice(-180), 230, fix(app.avg_rating), "App Store rating") + "</div></div>";
     if (ins) {
       h += '<p class="phead rise" style="--d:.15s">' + esc(ins.headline) + "</p>";
+      h += '<p class="ai-label rise" style="--d:.2s" role="note"><span aria-hidden="true">✦</span> AI-generated analysis of public reviews. Not verified by the company.</p>';
       if (ins.health) h += '<div class="phealth rise" style="--d:.25s"><span class="chip ' + esc(ins.health.status) + '">' + esc(ins.health.status) + "</span><span>" + esc(ins.health.rationale) + "</span></div>";
     }
     h += "</div></section>";

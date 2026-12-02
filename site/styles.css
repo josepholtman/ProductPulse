@@ -544,3 +544,9 @@ details.more summary { cursor: pointer; color: var(--accent); font-size: 14px; f
 
 .pring .ring line { stroke-width: 1.2; opacity: .9; }
 .side-nav a:focus:not(:focus-visible) { background: none; }
+
+/* Disclaimers */
+.notice { margin: 26px 0 0; max-width: 64ch; font-size: 14px; line-height: 1.55; color: var(--ink2); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--s3); border-radius: 12px; padding: 12px 16px; }
+.notice b { color: var(--ink); }
+.ai-label { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 13px; font-weight: 600; color: #6b4fc4; background: #f2eefc; border: 1px solid #e2d9f8; border-radius: 999px; padding: 5px 12px; }
+.ai-label span { font-size: 12px; }
