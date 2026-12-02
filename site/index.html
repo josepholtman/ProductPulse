@@ -3,27 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>ProductPulse by Joseph Oltman</title>
 <meta name="description" content="Live product briefs built from App Store reviews and news, analyzed with Claude. A project by Joseph Oltman.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314213d'/><path d='M4 18h6l3-8 5 14 3-6h7' fill='none' stroke='%238c80ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1' y='1' width='30' height='30' rx='7' fill='%230e131c' stroke='%238fd3ff' stroke-width='1.5'/><path d='M4 18h5l2.5-7 3 12 2-5h1.5' fill='none' stroke='%23e9edf4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><rect x='20' y='15' width='2' height='6' fill='%238fd3ff'/><rect x='23' y='12' width='2' height='9' fill='%238fd3ff'/><rect x='26' y='8' width='2' height='13' fill='%239d8cff'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3">
-<script src="config.js?v=3"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=4">
+<script src="config.js?v=4"></script>
 </head>
 <body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <div class="wrap topbar-in">
-    <a class="wordmark" href="#" aria-label="ProductPulse home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M4 18h6l3-8 5 14 3-6h7"/></svg>
-      ProductPulse
+    <a class="brand" href="#" aria-label="ProductPulse home">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#9d8cff"/></linearGradient></defs>
+        <rect class="logo-box" x="1" y="1" width="30" height="30" rx="7"/>
+        <path class="logo-pulse" d="M4 18h5l2.5-7 3 12 2-5h1.5" pathLength="1"/>
+        <rect class="logo-bar" x="20" y="15" width="2" height="6"/>
+        <rect class="logo-bar" x="23" y="12" width="2" height="9"/>
+        <rect class="logo-bar" x="26" y="8" width="2" height="13"/>
+      </svg>
+      <span>ProductPulse</span>
     </a>
     <nav class="topnav" aria-label="Main">
-      <a href="#">Briefs</a>
-      <a href="#method">How it works</a>
-      <a class="li-btn" data-linkedin target="_blank" rel="noopener">
+      <a class="glass" href="#">Briefs</a>
+      <a class="glass" href="#method">How it works</a>
+      <a class="glass li-btn" data-linkedin target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.5 9.75h3.83v1.54h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13V21h-4v-4.98c0-1.19-.02-2.72-1.66-2.72-1.66 0-1.91 1.3-1.91 2.63V21h-4z"/></svg>
         <span data-owner></span>
       </a>
@@ -33,10 +42,10 @@
 <main id="main" tabindex="-1"></main>
 <footer class="foot">
   <div class="wrap foot-in">
-    <p class="foot-who">Designed and built by <a data-linkedin data-owner target="_blank" rel="noopener"></a>.</p>
+    <p class="foot-who">Designed and built by <a data-linkedin data-owner target="_blank" rel="noopener"></a></p>
     <p>Data from public Apple App Store reviews, Google News and Hacker News. Analysis by Claude. Independent project, not affiliated with or endorsed by any company shown.</p>
   </div>
 </footer>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -63,8 +63,8 @@ class FakeClaude(ai.Claude):
         if system is ai.CLASSIFY_SYSTEM:
             n = user.count("\n[")
             keys = [l.split(":")[0].strip() for l in user.split("Allowed theme keys:\n")[1].split("\n\n")[0].splitlines()]
-            arr = [{"i": i, "s": random.choice(["pos","neg","neu"]), "t": random.sample(keys, 2), "fr": random.choice([None, "add dark mode"]), "c": None} for i in range(n)]
-            return json.dumps(arr), {"input_tokens": 5000, "output_tokens": 1500}, 0.001, "end_turn"
+            out = "\n".join(f"{i}|{random.choice(['pos','neg','neu'])}|{','.join(random.sample(keys, 2))}|{random.choice(['-', 'add dark mode'])}|-" for i in range(n))
+            return out, {"input_tokens": 5000, "output_tokens": 1500}, 0.001, "end_turn"
         payload = {"headline": "Test headline", "health": {"status": "Mixed", "rationale": "x"}, "changes_since_last": [],
           "executive_brief": {"situation": "s", "complication": "c", "resolution": "r", "top_actions": ["a","b","c"]},
           "pain_points": [{"theme": "reliability", "title": "Crashes", "insight": "i", "severity": "High", "trend": "Rising", "evidence": ["R1","R2","R999"]}],

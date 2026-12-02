@@ -97,7 +97,7 @@ def classify(db, claude, p, budget_left):
     if not rows:
         return
     model = SET["classify_model"]
-    batches = [rows[i:i + 40] for i in range(0, len(rows), 40)]
+    batches = [rows[i:i + 25] for i in range(0, len(rows), 25)]
     done = []
 
     def work(batch):
@@ -219,7 +219,8 @@ def maybe_synthesize(db, claude, p, budget, mtd):
     if prev:
         age = datetime.now(timezone.utc) - datetime.fromisoformat(prev["created_at"].replace("Z", "+00:00"))
         new = sum(1 for r in reviews if r.get("fetched_at") and r["fetched_at"] > prev["created_at"])
-        if age < timedelta(days=SET["resynthesize_after_days"]) or new < SET["resynthesize_min_new_reviews"]:
+        hollow = not prev["payload"].get("evidence_map")  # an earlier brief written without tagged reviews
+        if not hollow and (age < timedelta(days=SET["resynthesize_after_days"]) or new < SET["resynthesize_min_new_reviews"]):
             log(f"{slug}: brief is {age.days}d old with {new} new reviews; keeping it (saves budget)")
             return
     total = mtd + claude.spent

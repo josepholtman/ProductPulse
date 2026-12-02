@@ -40,7 +40,7 @@
     if (!r || !r.length) return "";
     var hi = r.filter(function (x) { return x >= 4; }).length, lo = r.filter(function (x) { return x <= 2; }).length;
     var lab = "Last " + r.length + " reviews, oldest to newest: " + Math.round(100 * hi / r.length) + "% four or five stars, " + Math.round(100 * lo / r.length) + "% one or two stars";
-    return '<div class="barcode' + (big ? " big" : "") + '" role="img" aria-label="' + esc(lab) + '">' + r.map(function (x) { return '<i class="r' + x + '"></i>'; }).join("") + "</div>";
+    return '<div class="barcode' + (big ? " big" : "") + '" role="img" aria-label="' + esc(lab) + '">' + r.map(function (x, i) { return '<i class="r' + x + '"' + (big ? ' style="--i:' + i + '"' : "") + "></i>"; }).join("") + "</div>";
   }
   var legend = '<div class="legend" aria-hidden="true">' + [1, 2, 3, 4, 5].map(function (n) { return '<span><i class="r' + n + '"></i>' + n + "★</span>"; }).join("") + "</div>";
 
@@ -82,21 +82,22 @@
   function pulse(products) {
     var segs = products.filter(function (p) { return p.barcode && p.barcode.length > 8; });
     if (!segs.length) return "";
-    var W = 1180, H = 140, gap = 26, top = 10, bot = 26;
+    var W = 1136, H = 150, gap = 28, top = 10, bot = 28;
     var segW = (W - gap * (segs.length - 1)) / segs.length;
     var y = function (v) { return top + (H - top - bot) * (5 - v) / 4; };
-    var g = '<line class="base" x1="0" x2="' + W + '" y1="' + y(3) + '" y2="' + y(3) + '"/>';
+    var g = '<defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#9d8cff"/><stop offset="1" stop-color="#8fd3ff"/></linearGradient></defs>';
+    g += '<line class="base" x1="0" x2="' + W + '" y1="' + y(3) + '" y2="' + y(3) + '"/>';
     segs.forEach(function (p, k) {
       var pts = movingAvg(p.barcode, 9), x0 = k * (segW + gap);
       var path = pts.map(function (v, i) { return (i ? "L" : "M") + (x0 + segW * i / (pts.length - 1)).toFixed(1) + " " + y(v).toFixed(1); }).join(" ");
-      var len = Math.round(segW * 1.6), delay = (k * 0.18).toFixed(2) + "s";
-      var last = pts[pts.length - 1];
-      g += '<path class="seg" d="' + path + '" style="--len:' + len + ";--delay:" + delay + '"/>';
-      g += '<circle class="dot" cx="' + (x0 + segW) + '" cy="' + y(last) + '" r="4" style="--delay:' + (k * 0.18 + 1).toFixed(2) + 's"/>';
-      g += '<text x="' + x0 + '" y="' + (H - 8) + '">' + esc(p.name) + "</text>";
+      var delay = 0.5 + k * 0.22;
+      g += '<path id="seg' + k + '" class="seg" pathLength="1" d="' + path + '" style="--delay:' + delay + 's"/>';
+      if (reduce) g += '<circle class="dot" r="3.5" cx="' + (x0 + segW) + '" cy="' + y(pts[pts.length - 1]) + '"/>';
+      else g += '<circle class="dot" r="3.5" style="--delay:' + delay + 's"><animateMotion dur="1.6s" begin="' + delay + 's" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".16 1 .3 1"><mpath href="#seg' + k + '"/></animateMotion></circle>';
+      g += '<text x="' + x0 + '" y="' + (H - 6) + '">' + esc(p.name) + "</text>";
     });
-    return '<div class="pulse-wrap"><svg class="pulse-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Rolling average star rating of the most recent reviews for each product">' + g +
-      '</svg><p class="pulse-cap">The pulse: rolling average star rating across each product’s most recent reviews. Higher is happier.</p></div>';
+    return '<div class="panel lit pulse-panel rise" style="--d:.45s"><div class="pulse-head"><h2>The pulse</h2><span>Rolling average stars across each product’s most recent reviews</span></div>' +
+      '<svg class="pulse-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Rolling average star rating of the most recent reviews for each product">' + g + "</svg></div>";
   }
 
   function home() {
@@ -110,21 +111,28 @@
           '<div class="tile-rating"><b class="num">' + fix(p.app_store_rating) + "</b><span>App Store</span></div></div>" +
           (p.headline ? '<p class="tile-head">' + esc(p.headline) + "</p>" : '<p class="tile-head pending">First brief arrives after the next refresh.</p>') +
           barcode(p.barcode) +
-          '<div class="tile-foot">' + (p.health ? '<span class="chip ' + esc(p.health) + '">' + esc(p.health) + "</span>" : "<span></span>") + '<span class="tile-cta">Open brief</span></div></a>';
+          '<div class="tile-foot">' + (p.health ? '<span class="chip ' + esc(p.health) + '">' + esc(p.health) + "</span>" : "<span></span>") + '<span class="glass tile-cta">Open brief</span></div></a>';
       }).join("");
-      tiles += '<a class="tile method" href="#method"><div class="tile-kind" style="color:var(--band-muted)">Behind the scenes</div><h3>How the pipeline works</h3>' +
-        "<p>Scheduled collection, AI tagging, code-computed statistics and verified citations, for a few dollars a month.</p><div class=\"tile-foot\"><span></span><span class=\"tile-cta\">See the method</span></div></a>";
+      tiles += '<a class="tile method" href="#method"><div class="tile-kind">Behind the scenes</div><h3>How the pipeline works</h3>' +
+        "<p>Scheduled collection, AI tagging, code-computed statistics and verified citations, for a few dollars a month.</p><div class=\"tile-foot\"><span></span><span class=\"glass tile-cta\">See the method</span></div></a>";
       main.innerHTML =
         '<section class="hero"><div class="wrap">' +
-        "<h1>Live product briefs from what customers actually say</h1>" +
-        '<p class="hero-lede">Every few days ProductPulse collects fresh App Store reviews and news for five products, tags every review, and has Claude write the brief a product team would act on: what is breaking, what people want, and what to build next.</p>' +
-        '<p class="hero-by">Designed and built by <a href="' + esc(CFG.linkedin || "#") + '" target="_blank" rel="noopener">' + esc(owner) + "</a></p>" +
+        '<div class="eyebrow-line rise"><span class="live"></span>Live, refreshed ' + fmtDate(idx.generated_at, true) + "</div>" +
+        '<h1 class="rise" style="--d:.08s">Customer signal, turned into product strategy</h1>' +
+        '<p class="hero-lede rise" style="--d:.18s">Every few days ProductPulse collects fresh App Store reviews and news for five products, tags every review, and has Claude write the brief a product team would act on: what is breaking, what people want, and what to build next.</p>' +
+        '<div class="hero-actions rise" style="--d:.28s"><button type="button" class="glass primary" data-scroll="briefs">Explore the briefs</button><a class="glass" href="#method">How it works</a></div>' +
         pulse(P) +
-        '<div class="hero-stats"><div><b class="num">' + counter(total) + "</b><span>Reviews analyzed</span></div><div><b class=\"num\">" + counter(P.length) + "</b><span>Products tracked</span></div>" +
-        '<div><b class="num">' + counter(briefs) + "</b><span>AI briefs live</span></div><div><b>" + fmtDate(idx.generated_at) + "</b><span>Last refresh, repeats every 3 days</span></div></div>" +
+        '<div class="panel lit hero-stats rise" style="--d:.6s;padding:0"><div><b class="num">' + counter(total) + '</b><span>Reviews analyzed</span></div><div><b class="num">' + counter(P.length) + "</b><span>Products tracked</span></div>" +
+        '<div><b class="num">' + counter(briefs) + '</b><span>AI briefs live</span></div><div><b class="num">3 days</b><span>Refresh cycle</span></div></div>' +
         "</div></section>" +
-        '<div class="wrap"><div class="section-head"><div><h2>The briefs</h2><p>Each stripe is one recent review, colored by its star rating.</p></div>' + legend + "</div>" +
+        '<div class="wrap"><div class="section-head" id="briefs"><div><h2>The briefs</h2><p>Each stripe is one recent review, colored by its star rating.</p></div>' + legend + "</div>" +
         '<div class="grid">' + tiles + "</div></div>";
+      var sb = main.querySelector("[data-scroll]");
+      if (sb) sb.addEventListener("click", function () { document.getElementById("briefs").scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); });
+      main.querySelectorAll(".tile").forEach(function (t) {
+        t.addEventListener("pointermove", function (ev) { var r = t.getBoundingClientRect(); t.style.setProperty("--mx", (ev.clientX - r.left) + "px"); t.style.setProperty("--my", (ev.clientY - r.top) + "px"); });
+      });
+      reveal(main);
       countUp(main);
     }).catch(function () {
       main.innerHTML = '<div class="wrap empty"><h1>No data yet</h1><p>The pipeline has not finished its first run. Briefs for all five products appear here automatically once it does.</p></div>';
@@ -161,17 +169,17 @@
     var dl = rec.avg_rating != null && pri.avg_rating != null ? rec.avg_rating - pri.avg_rating : null;
     var delta = dl == null || Math.abs(dl) < 0.05 ? "" : '<span class="delta ' + (dl > 0 ? "up" : "down") + '">' + (dl > 0 ? "+" : "−") + Math.abs(dl).toFixed(2) + "</span>";
 
-    var sw = all.map(function (x) { return '<a href="#' + esc(x.slug) + '"' + (x.slug === p.slug ? ' aria-current="page"' : "") + ">" + esc(x.name) + "</a>"; }).join("");
+    var sw = all.map(function (x) { return '<a class="glass" href="#' + esc(x.slug) + '"' + (x.slug === p.slug ? ' aria-current="page"' : "") + ">" + esc(x.name) + "</a>"; }).join("");
     var h = '<section class="phero"><div class="wrap"><div class="crumbs"><a href="#">All briefs</a>' + (sw ? '<nav class="switcher" aria-label="Switch product">' + sw + "</nav>" : "") + "</div>" +
-      '<div class="ptitle"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + ".</div></div></div>";
+      '<div class="ptitle rise" style="--d:.05s"><div><h1>' + esc(p.name) + '</h1><div class="pmeta">' + esc(String(p.company).replace(/\.$/, "")) + ". " + esc(p.kind) + ", " + esc(p.category.toLowerCase()) + ".</div></div></div>";
     if (ins) {
-      h += '<p class="phead">' + esc(ins.headline) + "</p>";
-      if (ins.health) h += '<div class="phealth"><span class="chip ' + esc(ins.health.status) + '">' + esc(ins.health.status) + "</span><span>" + esc(ins.health.rationale) + "</span></div>";
+      h += '<p class="phead rise" style="--d:.15s">' + esc(ins.headline) + "</p>";
+      if (ins.health) h += '<div class="phealth rise" style="--d:.25s"><span class="chip ' + esc(ins.health.status) + '">' + esc(ins.health.status) + "</span><span>" + esc(ins.health.rationale) + "</span></div>";
     }
     h += "</div></section>";
 
     var visible = SECTIONS.filter(function (x) { return ins || ["overview", "coverage"].indexOf(x[0]) >= 0; });
-    h += '<nav class="subnav" aria-label="Sections"><ul>' + visible.map(function (x) { return '<li><a href="#' + esc(p.slug) + "/" + x[0] + '" data-sec="' + x[0] + '">' + x[1] + "</a></li>"; }).join("") + "</ul></nav>";
+    h += '<nav class="subnav" aria-label="Sections"><ul>' + visible.map(function (x) { return '<li><a class="glass" href="#' + esc(p.slug) + "/" + x[0] + '" data-sec="' + x[0] + '">' + x[1] + "</a></li>"; }).join("") + "</ul></nav>";
     h += '<div class="wrap">';
 
     // Overview
@@ -182,7 +190,7 @@
       kpi(counter(s.sentiment ? s.sentiment.neg : null, 0, "%"), "Reviews with negative sentiment") + "</div>";
     if (s.period_label) ov += '<p class="period">Recent period compares ' + esc(s.period_label) + ".</p>";
     ov += '<div class="overview-grid">' + trendPanel(s) + themesPanel(s) + "</div>";
-    if (s.barcode && s.barcode.length) ov += '<div class="panel strip"><h3>Every recent review at a glance</h3><p class="hint">One stripe per review, oldest on the left.</p>' + barcode(s.barcode, true) +
+    if (s.barcode && s.barcode.length) ov += '<div class="panel lit strip"><h3>Every recent review at a glance</h3><p class="hint">One stripe per review, oldest on the left.</p>' + barcode(s.barcode, true) +
       '<div class="strip-cap"><span>Oldest of the last ' + s.barcode.length + "</span>" + legend + "<span>Newest</span></div></div>";
     h += sec("overview", "Overview", null, ov);
 
@@ -203,13 +211,14 @@
     countUp(main);
     wireChart();
     wireSpy(p.slug);
+    reveal(main);
   }
 
   function kpi(big, label) { return '<div class="kpi"><b class="num">' + big + "</b><span>" + esc(label) + "</span></div>"; }
 
   function trendPanel(s) {
     var pts = (s.series && s.series.points) || [];
-    if (pts.length < 2) return '<div class="panel"><h3>Rating trend</h3><p class="hint">The trend line appears once reviews span at least two ' + esc((s.series && s.series.granularity) || "day") + "s.</p></div>";
+    if (pts.length < 2) return '<div class="panel lit"><h3>Rating trend</h3><p class="hint">The trend line appears once reviews span at least two ' + esc((s.series && s.series.granularity) || "day") + "s.</p></div>";
     var W = 640, H = 380, L = 34, R = 10, T = 14, B = 30;
     var t0 = d(pts[0].date).getTime(), t1 = d(pts[pts.length - 1].date).getTime();
     var X = pts.map(function (p) { return L + (W - L - R) * (t1 === t0 ? 0.5 : (d(p.date).getTime() - t0) / (t1 - t0)); });
@@ -220,11 +229,11 @@
     [1, 2, 3, 4, 5].forEach(function (v) { g += '<line class="grid-l" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "★</text>"; });
     pts.forEach(function (p, i) { var hh = (H - T - B) * 0.3 * p.count / maxC; g += '<rect class="vol" x="' + (X[i] - bw / 2) + '" y="' + (H - B - hh) + '" width="' + bw + '" height="' + hh + '" rx="2"/>'; });
     var line = pts.map(function (p, i) { return (i ? "L" : "M") + X[i].toFixed(1) + " " + y(p.avg).toFixed(1); }).join(" ");
-    g += '<path class="area" d="' + line + " L" + X[X.length - 1].toFixed(1) + " " + (H - B) + " L" + X[0].toFixed(1) + " " + (H - B) + ' Z"/><path class="line" d="' + line + '"/>';
+    g += '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".28"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></linearGradient></defs><path class="area" d="' + line + " L" + X[X.length - 1].toFixed(1) + " " + (H - B) + " L" + X[0].toFixed(1) + " " + (H - B) + ' Z"/><path class="line" pathLength="1" d="' + line + '"/>';
     g += '<line class="cross" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '"/><circle class="hot" r="5" cx="0" cy="0"/>';
     [0, pts.length - 1].forEach(function (i, k) { g += '<text x="' + X[i] + '" y="' + (H - 8) + '" text-anchor="' + (k ? "end" : "start") + '">' + fmtDate(pts[i].date, true) + "</text>"; });
     var data = pts.map(function (p, i) { return [X[i], y(p.avg), p.date, p.avg, p.count]; });
-    return '<div class="panel"><h3>Rating trend</h3><p class="hint">Average stars per ' + esc(s.series.granularity) + ", with review volume as bars. Hover or tap for detail.</p>" +
+    return '<div class="panel lit"><h3>Rating trend</h3><p class="hint">Average stars per ' + esc(s.series.granularity) + ", with review volume as bars. Hover or tap for detail.</p>" +
       '<div class="chart" data-pts=\'' + esc(JSON.stringify(data)) + '\' data-w="' + W + '"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
       esc("Average rating per " + s.series.granularity + " from " + fmtDate(pts[0].date, true) + " to " + fmtDate(pts[pts.length - 1].date, true)) + '">' + g + '</svg><div class="ctip" aria-hidden="true"></div></div></div>';
   }
@@ -250,22 +259,22 @@
 
   function themesPanel(s) {
     var th = (s.themes || []).filter(function (t) { return t.key !== "other"; }).sort(function (a, b) { return b.recent_share_pct - a.recent_share_pct; }).slice(0, 8);
-    if (!th.length) return '<div class="panel"><h3>What reviews are about</h3><p class="hint">Themes appear after reviews are tagged.</p></div>';
+    if (!th.length) return '<div class="panel lit"><h3>What reviews are about</h3><p class="hint">Themes appear after reviews are tagged.</p></div>';
     var max = Math.max.apply(null, th.map(function (t) { return Math.max(t.recent_share_pct, t.prior_share_pct); })) || 1;
-    return '<div class="panel"><h3>What reviews are about</h3><p class="hint">Share of recent reviews touching each theme, and the change in percentage points.</p>' +
-      '<div class="theme-key"><span><i style="width:14px;height:8px;border-radius:9px;background:var(--brand)"></i>Recent</span><span><i style="width:2px;height:12px;background:var(--ink);opacity:.55"></i>Earlier</span></div><div class="themes">' +
+    return '<div class="panel lit"><h3>What reviews are about</h3><p class="hint">Share of recent reviews touching each theme, and the change in percentage points.</p>' +
+      '<div class="theme-key"><span><i style="width:14px;height:8px;background:linear-gradient(90deg,var(--violet),var(--ice))"></i>Recent</span><span><i style="width:1px;height:12px;background:#fff;opacity:.6"></i>Earlier</span></div><div class="themes">' +
       th.map(function (t) {
         var dl = t.recent_share_pct - t.prior_share_pct;
         return '<div class="theme-row"><div class="theme-label" title="' + esc(t.label) + '">' + esc(t.label) + "<small>" + fix(t.avg_rating) + "★</small></div>" +
           '<div class="theme-val num">' + fix(t.recent_share_pct, 0) + "%" + (Math.abs(dl) >= 1 ? "<em>" + (dl > 0 ? "+" : "−") + Math.abs(dl).toFixed(0) + "</em>" : "") + "</div>" +
-          '<div class="track" role="img" aria-label="' + esc(t.label + ": " + t.recent_share_pct + "% of recent reviews, " + t.prior_share_pct + "% earlier") + '"><div class="fill" style="width:' + (100 * t.recent_share_pct / max) + '%"></div><div class="mark" style="left:' + (100 * t.prior_share_pct / max) + '%"></div></div></div>';
+          '<div class="track" role="img" aria-label="' + esc(t.label + ": " + t.recent_share_pct + "% of recent reviews, " + t.prior_share_pct + "% earlier") + '"><div class="fill" style="--w:' + (100 * t.recent_share_pct / max) + '%"></div><div class="mark" style="left:' + (100 * t.prior_share_pct / max) + '%"></div></div></div>';
       }).join("") + "</div></div>";
   }
 
   function briefHtml(ins) {
     var e = ins.executive_brief || {};
     var h = '<div class="scr"><div><h3>Situation</h3><p>' + esc(e.situation) + "</p></div><div><h3>Complication</h3><p>" + esc(e.complication) + "</p></div><div><h3>Resolution</h3><p>" + esc(e.resolution) + "</p></div></div>";
-    if (e.top_actions && e.top_actions.length) h += '<div class="actions"><h3>Do next</h3><ol>' + e.top_actions.map(function (a) { return "<li><span>" + esc(a) + "</span></li>"; }).join("") + "</ol></div>";
+    if (e.top_actions && e.top_actions.length) h += '<div class="panel lit actions"><h3>Do next</h3><ol>' + e.top_actions.map(function (a) { return "<li><span>" + esc(a) + "</span></li>"; }).join("") + "</ol></div>";
     if (ins.changes_since_last && ins.changes_since_last.length) h += '<div class="changes"><b>Changed since the previous brief</b><ul>' + ins.changes_since_last.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul></div>";
     return h;
   }
@@ -299,7 +308,7 @@
     (st.competitors || []).forEach(function (c) { obs[(c.name || "").toLowerCase()] = c; });
     var rows = (data.competitors || []).slice().sort(function (a, b) { return (b.rating_count || 0) - (a.rating_count || 0); });
     var app = data.app_store || {};
-    var bar = function (v) { return '<div class="rbar"><span class="num">' + fix(v, 2) + '</span><div class="rbar-t"><div class="rbar-f" style="width:' + (v ? 100 * v / 5 : 0) + '%"></div></div></div>'; };
+    var bar = function (v) { return '<div class="rbar"><span class="num">' + fix(v, 2) + '</span><div class="rbar-t"><div class="rbar-f" style="--w:' + (v ? 100 * v / 5 : 0) + '%"></div></div></div>'; };
     h += '<h3 class="sub-h">Competitive set</h3><div class="panel table-wrap"><table class="comp"><thead><tr><th scope="col">App</th><th scope="col">App Store rating</th><th scope="col">Ratings</th><th scope="col">What the evidence says</th></tr></thead><tbody>';
     h += '<tr class="self"><td class="name">' + esc(data.product.name) + "</td><td>" + bar(app.avg_rating) + '</td><td class="num">' + num(app.rating_count) + '</td><td class="obs"></td></tr>';
     var shown = {};
@@ -313,7 +322,7 @@
     });
     h += "</tbody></table></div>";
     var swot = st.swot || {};
-    var q = [["strengths", "Strengths", "var(--s5)"], ["weaknesses", "Weaknesses", "var(--s1)"], ["opportunities", "Opportunities", "var(--brand)"], ["threats", "Threats", "var(--s3)"]];
+    var q = [["strengths", "Strengths", "var(--s5)"], ["weaknesses", "Weaknesses", "var(--s1)"], ["opportunities", "Opportunities", "var(--ice)"], ["threats", "Threats", "var(--s3)"]];
     h += '<h3 class="sub-h">SWOT</h3><div class="swot">' + q.map(function (k) {
       return '<div class="panel" style="--k:' + k[2] + '"><h3>' + k[1] + "</h3><ul>" + (swot[k[0]] || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
     }).join("") + "</div>";
@@ -357,6 +366,11 @@
       });
     }, { rootMargin: "-30% 0px -60% 0px" });
     if (links.overview) links.overview.classList.add("on");
+    if (wireSpy.onScroll) window.removeEventListener("scroll", wireSpy.onScroll);
+    wireSpy.onScroll = function () {
+      if (window.scrollY < 250 && links.overview) Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === "overview"); });
+    };
+    window.addEventListener("scroll", wireSpy.onScroll, { passive: true });
     main.querySelectorAll(".psec").forEach(function (s) { spy.observe(s); });
   }
 
@@ -373,7 +387,7 @@
       ["Publish", "Results are exported as JSON and this static site redeploys on GitHub Pages."],
       ["Guard costs", "Briefs are rewritten at most every nine days, and a monthly budget cap switches to a cheaper model, then pauses AI calls."]
     ];
-    main.innerHTML = '<section class="mhero"><div class="wrap"><h1>How ProductPulse works</h1><p>A small, fully automated insight pipeline. It runs on a schedule without anyone touching it and costs under two dollars a month in AI usage.</p></div></section>' +
+    main.innerHTML = '<section class="mhero"><div class="wrap"><h1 class="rise">How ProductPulse works</h1><p class="rise" style="--d:.12s">A small, fully automated insight pipeline. It runs on a schedule without anyone touching it and costs under two dollars a month in AI usage.</p></div></section>' +
       '<div class="wrap"><ol class="flow">' + steps.map(function (s) { return "<li><h3>" + s[0] + "</h3><p>" + s[1] + "</p></li>"; }).join("") + "</ol>" +
       '<div class="mcols"><div class="panel"><h3>Limitations</h3><ul>' +
       "<li>App Store reviewers are self-selected and skew toward strong opinions. Briefs describe what vocal customers say, not the whole user base.</li>" +
@@ -383,7 +397,25 @@
       "<li>RICE impact, confidence and effort are model estimates meant to start a discussion, not replace one.</li></ul></div>" +
       '<div class="panel"><h3>Stack</h3><p>Python pipeline on GitHub Actions, Supabase for storage, the Claude API for tagging and analysis, and a dependency-free static site on GitHub Pages.</p>' +
       '<div class="stack"><span>GitHub Actions</span><span>Python</span><span>Supabase</span><span>Claude Haiku</span><span>Claude Sonnet</span><span>GitHub Pages</span></div>' +
-      '<p style="margin-top:18px">Built by <a href="' + esc(CFG.linkedin || "#") + '" target="_blank" rel="noopener">' + esc(owner) + "</a>.</p></div></div></div>";
+      '<p style="margin-top:18px;color:var(--muted)">Built by <a href="' + esc(CFG.linkedin || "#") + '" target="_blank" rel="noopener">' + esc(owner) + "</a>.</p></div></div></div>";
+    reveal(main);
+  }
+
+  // Fade and lift content in as it scrolls into view; siblings are staggered.
+  var revealObs = null;
+  function reveal(root) {
+    if (revealObs) revealObs.disconnect();
+    if (reduce || !("IntersectionObserver" in window)) return;
+    var nodes = root.querySelectorAll(".psec-head, .kpis, .overview-grid > .panel, .strip, .scr, .actions, .rec, .jtbd > .panel, .positioning, .table-wrap, .swot, .signals > .panel, .item, .coverage, .tile, .section-head, .flow, .mcols > .panel");
+    nodes.forEach(function (n) {
+      var sib = Array.prototype.indexOf.call(n.parentNode.children, n);
+      n.classList.add("reveal");
+      n.style.setProperty("--d", Math.min(sib, 6) * 0.07 + "s");
+    });
+    revealObs = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); revealObs.unobserve(e.target); } });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    nodes.forEach(function (n) { revealObs.observe(n); });
   }
 
   // ---------- Router ----------
